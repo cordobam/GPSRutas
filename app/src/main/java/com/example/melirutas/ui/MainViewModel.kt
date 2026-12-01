@@ -39,6 +39,9 @@ enum class AppTab { LOTE, REPARTO, COSTOS, RESUMEN, CONFIG, PERFIL }
 /** Secciones de la pestaña Costos. */
 enum class CostosModo { VIAJE, CONSOLIDADO }
 
+/** Secciones de la pantalla de perfil. */
+enum class PerfilModo { ACTIVIDAD, RENDIMIENTO }
+
 /** Métricas acumuladas que se muestran en la pantalla de perfil. */
 data class PerfilEstadisticas(
     val viajes: String,
@@ -54,9 +57,13 @@ data class PerfilEstadisticas(
     val paquetes: String,
     val paradas: String,
     val puntos: String,
+    val paradasPromedio: String,
+    val puntosPromedio: String,
     val diasConResumen: String,
     val duracionPromedio: String,
-    val paquetesPorHora: String
+    val paquetesPorHora: String,
+    val mejorDia: String,
+    val mejorDiaRendimiento: String
 )
 
 private fun kmDe(viaje: TripEntity): Double? =
@@ -298,9 +305,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             .mapNotNull { viaje -> netoDe(viaje)?.let { viaje to it } }
             .maxByOrNull { it.second }
         val pagados = viajes.count { it.pagadoEn != null }
-        val resumenesDelDia = resumenes.map { RutaLogic.resumen(it) }
-        val duraciones = resumenesDelDia.mapNotNull { it.duracionMillis }
-        val porHora = resumenesDelDia.mapNotNull { it.paquetesPorHora }
+        val resumenesDelDia = resumenes.map { it to RutaLogic.resumen(it) }
+        val duraciones = resumenesDelDia.mapNotNull { it.second.duracionMillis }
+        val porHora = resumenesDelDia.mapNotNull { it.second.paquetesPorHora }
+        val totalPaquetes = resumenes.sumOf { it.paquetes ?: 0 }
+        val totalParadas = resumenes.sumOf { it.paradas ?: 0 }
+        val totalPuntos = resumenes.sumOf { it.puntos ?: 0 }
+        val diasConResumen = resumenes.size
+        val mejorDia = resumenesDelDia
+            .mapNotNull { (entity, resumen) ->
+                resumen.paquetesPorHora?.let { entity to it }
+            }
+            .maxByOrNull { it.second }
 
         PerfilEstadisticas(
             viajes = viajes.size.toString(),
@@ -318,20 +334,34 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 "$fecha · ${CostCalculator.formatCurrency(monto)}"
             } ?: SIN_DATO,
             pagados = "$pagados pagados · ${viajes.size - pagados} pendientes",
-            paquetes = resumenes.sumOf { it.paquetes ?: 0 }.toString(),
-            paradas = resumenes.sumOf { it.paradas ?: 0 }.toString(),
-            puntos = resumenes.sumOf { it.puntos ?: 0 }.toString(),
-            diasConResumen = resumenes.size.toString(),
+            paquetes = totalPaquetes.toString(),
+            paradas = totalParadas.toString(),
+            puntos = totalPuntos.toString(),
+            paradasPromedio = if (diasConResumen == 0) SIN_DATO
+            else CostCalculator.formatNumber(totalParadas.toDouble() / diasConResumen, 1),
+            puntosPromedio = if (diasConResumen == 0) SIN_DATO
+            else CostCalculator.formatNumber(totalPuntos.toDouble() / diasConResumen, 1),
+            diasConResumen = diasConResumen.toString(),
             duracionPromedio = if (duraciones.isEmpty()) SIN_DATO
             else RutaLogic.formatearDuracion(duraciones.sum() / duraciones.size),
             paquetesPorHora = if (porHora.isEmpty()) SIN_DATO
-            else "${CostCalculator.formatNumber(porHora.sum() / porHora.size, 1)} paq/h"
+            else "${CostCalculator.formatNumber(porHora.sum() / porHora.size, 1)} paq/h",
+            mejorDia = mejorDia?.let { (entity, _) ->
+                RutaLogic.formatearDia(entity.fecha)
+            } ?: SIN_DATO,
+            mejorDiaRendimiento = mejorDia?.let { (_, rendimiento) ->
+                "${CostCalculator.formatNumber(rendimiento, 1)} paq/h"
+            } ?: SIN_DATO
         )
     }.stateIn(viewModelScope, SharingStarted.Eagerly, perfilVacio())
 
     /** Sección visible de Costos: el formulario del viaje o el consolidado semanal. */
     private val _costosModo = MutableStateFlow(CostosModo.VIAJE)
     val costosModo: StateFlow<CostosModo> = _costosModo.asStateFlow()
+
+    /** Sección visible de Perfil: actividad/costos o rendimiento de ruta. */
+    private val _perfilModo = MutableStateFlow(PerfilModo.ACTIVIDAD)
+    val perfilModo: StateFlow<PerfilModo> = _perfilModo.asStateFlow()
 
     /** Lunes 00:00 de la semana que se está mirando en el consolidado. */
     private val _semanaInicio = MutableStateFlow(Semana.inicioDe(System.currentTimeMillis()))
@@ -374,6 +404,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setCostosModo(modo: CostosModo) {
         _costosModo.value = modo
+    }
+
+    fun setPerfilModo(modo: PerfilModo) {
+        _perfilModo.value = modo
     }
 
     fun onKmInicialChange(value: String) {
@@ -679,9 +713,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             paquetes = "0",
             paradas = "0",
             puntos = "0",
+            paradasPromedio = SIN_DATO,
+            puntosPromedio = SIN_DATO,
             diasConResumen = "0",
             duracionPromedio = SIN_DATO,
-            paquetesPorHora = SIN_DATO
+            paquetesPorHora = SIN_DATO,
+            mejorDia = SIN_DATO,
+            mejorDiaRendimiento = SIN_DATO
         )
     }
 }
