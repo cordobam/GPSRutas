@@ -90,6 +90,7 @@ fun MeliRutasApp() {
     val tarifaPeajeText by mainViewModel.tarifaPeajeText.collectAsState()
     val nuevaZonaAppText by mainViewModel.nuevaZonaAppText.collectAsState()
     val zonasApp by mainViewModel.zonasApp.collectAsState()
+    val perfilModo by mainViewModel.perfilModo.collectAsState()
     val perfilEstadisticas by mainViewModel.perfilEstadisticas.collectAsState()
 
     val hideBar = tab == AppTab.LOTE &&
@@ -223,7 +224,11 @@ fun MeliRutasApp() {
                         onEliminarZonaApp = mainViewModel::eliminarZonaApp
                     )
 
-                    AppTab.PERFIL -> ProfileScreen(stats = perfilEstadisticas)
+                    AppTab.PERFIL -> ProfileScreen(
+                        modo = perfilModo,
+                        stats = perfilEstadisticas,
+                        onModoChange = mainViewModel::setPerfilModo
+                    )
                 }
             }
         }
