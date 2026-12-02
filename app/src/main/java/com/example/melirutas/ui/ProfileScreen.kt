@@ -1,6 +1,7 @@
 package com.example.melirutas.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -21,6 +22,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -38,19 +41,21 @@ fun ProfileScreen(
             .padding(horizontal = 16.dp)
     ) {
         Spacer(Modifier.height(12.dp))
-        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-            SegmentedButton(
-                selected = modo == PerfilModo.ACTIVIDAD,
-                onClick = { onModoChange(PerfilModo.ACTIVIDAD) },
-                shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                label = { Text("Actividad y costos") }
-            )
-            SegmentedButton(
-                selected = modo == PerfilModo.RENDIMIENTO,
-                onClick = { onModoChange(PerfilModo.RENDIMIENTO) },
-                shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                label = { Text("Rendimiento de ruta") }
-            )
+        Box(Modifier.fillMaxWidth()) {
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                SegmentedButton(
+                    selected = modo == PerfilModo.ACTIVIDAD,
+                    onClick = { onModoChange(PerfilModo.ACTIVIDAD) },
+                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                    label = { Text("Actividad", maxLines = 1) }
+                )
+                SegmentedButton(
+                    selected = modo == PerfilModo.RENDIMIENTO,
+                    onClick = { onModoChange(PerfilModo.RENDIMIENTO) },
+                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                    label = { Text("Rendimiento", maxLines = 1) }
+                )
+            }
         }
         Spacer(Modifier.height(12.dp))
         if (modo == PerfilModo.ACTIVIDAD) {
@@ -62,80 +67,44 @@ fun ProfileScreen(
     }
 }
 
+private data class KpiDato(
+    val etiqueta: String,
+    val valor: String,
+    val detalle: String? = null
+)
+
 @Composable
 private fun ActividadSection(stats: PerfilEstadisticas) {
+    val kpis = listOf(
+        KpiDato("Viajes cerrados", stats.viajes, stats.pagados),
+        KpiDato("Km totales", stats.kmTotales),
+        KpiDato("Neto total", stats.neto, "Cobrado ${stats.cobrado}"),
+        KpiDato("Mejor viaje", stats.mejorViaje)
+    )
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        KpiCard(
-            etiqueta = "Viajes cerrados",
-            valor = stats.viajes,
-            detalle = stats.pagados
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            KpiCard(
-                etiqueta = "Km totales",
-                valor = stats.kmTotales,
-                modifier = Modifier.weight(1f)
-            )
-            KpiCard(
-                etiqueta = "Neto total",
-                valor = stats.neto,
-                detalle = "Cobrado ${stats.cobrado}",
-                modifier = Modifier.weight(1f)
-            )
-        }
+        KpiGrid(kpis)
         PerfilCard(titulo = "Detalle") {
             Dato("Kilómetros por viaje", stats.kmPromedio)
             Dato("Cobrado", stats.cobrado)
             Dato("Nafta", stats.nafta)
             Dato("Peaje", stats.peaje)
             Dato("Neto por viaje", stats.netoPromedio)
-            Dato("Mejor viaje", stats.mejorViaje)
         }
     }
 }
 
 @Composable
 private fun RendimientoSection(stats: PerfilEstadisticas) {
+    val kpis = listOf(
+        KpiDato("Mejor día", stats.mejorDia, stats.mejorDiaRendimiento),
+        KpiDato("Paquetes entregados", stats.paquetes),
+        KpiDato("Paradas promedio", stats.paradasPromedio),
+        KpiDato("Puntos promedio", stats.puntosPromedio)
+    )
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        KpiCard(
-            etiqueta = "Mejor día",
-            valor = stats.mejorDia,
-            detalle = stats.mejorDiaRendimiento
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            KpiCard(
-                etiqueta = "Paquetes entregados",
-                valor = stats.paquetes,
-                modifier = Modifier.weight(1f)
-            )
-            KpiCard(
-                etiqueta = "Duración promedio",
-                valor = stats.duracionPromedio,
-                modifier = Modifier.weight(1f)
-            )
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            KpiCard(
-                etiqueta = "Paradas promedio",
-                valor = stats.paradasPromedio,
-                modifier = Modifier.weight(1f)
-            )
-            KpiCard(
-                etiqueta = "Puntos promedio",
-                valor = stats.puntosPromedio,
-                modifier = Modifier.weight(1f)
-            )
-        }
+        KpiGrid(kpis)
         PerfilCard(titulo = "Detalle") {
+            Dato("Duración promedio", stats.duracionPromedio)
             Dato("Paradas", stats.paradas)
             Dato("Puntos", stats.puntos)
             Dato("Días con resumen", stats.diasConResumen)
@@ -145,11 +114,42 @@ private fun RendimientoSection(stats: PerfilEstadisticas) {
 }
 
 @Composable
+private fun KpiGrid(kpis: List<KpiDato>) {
+    val density = LocalDensity.current
+    val spacing = with(density) { 12.dp.roundToPx() }
+
+    SubcomposeLayout(Modifier.fillMaxWidth()) { constraints ->
+        val cellWidth = ((constraints.maxWidth - spacing) / 2).coerceAtLeast(0)
+
+        val cardsMeasurables = kpis.mapIndexed { index, kpi ->
+            subcompose(index) { KpiCard(kpi) }.first()
+        }
+        val cardHeight = cardsMeasurables
+            .map { it.maxIntrinsicHeight(cellWidth) }
+            .maxOrNull() ?: 0
+
+        val cardConstraints = constraints.copy(
+            minWidth = cellWidth,
+            maxWidth = cellWidth,
+            minHeight = cardHeight,
+            maxHeight = cardHeight
+        )
+        val cards = cardsMeasurables.map { it.measure(cardConstraints) }
+
+        layout(constraints.maxWidth, cardHeight * 2 + spacing) {
+            cards.forEachIndexed { index, card ->
+                val x = (index % 2) * (cellWidth + spacing)
+                val y = (index / 2) * (cardHeight + spacing)
+                card.place(x, y)
+            }
+        }
+    }
+}
+
+@Composable
 private fun KpiCard(
-    etiqueta: String,
-    valor: String,
-    modifier: Modifier = Modifier,
-    detalle: String? = null
+    dato: KpiDato,
+    modifier: Modifier = Modifier
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
@@ -160,22 +160,22 @@ private fun KpiCard(
     ) {
         Column(Modifier.padding(16.dp)) {
             Text(
-                text = etiqueta,
+                text = dato.etiqueta,
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = valor,
+                text = dato.valor,
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            if (detalle != null) {
+            if (dato.detalle != null) {
                 Spacer(Modifier.height(2.dp))
                 Text(
-                    text = detalle,
-                    style = MaterialTheme.typography.bodyMedium,
+                    text = dato.detalle,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
