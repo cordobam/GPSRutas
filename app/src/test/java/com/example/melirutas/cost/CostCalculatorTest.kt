@@ -180,6 +180,21 @@ class CostCalculatorTest {
     }
 
     @Test
+    fun formatCurrency_sinDecimales() {
+        assertEquals("$ 1.235", CostCalculator.formatCurrency(1234.56, 0))
+    }
+
+    @Test
+    fun formatCurrency_sinDecimalesCero() {
+        assertEquals("$ 0", CostCalculator.formatCurrency(0.0, 0))
+    }
+
+    @Test
+    fun formatCurrency_sinDecimalesNegativo() {
+        assertEquals("-$ 1.235", CostCalculator.formatCurrency(-1234.56, 0))
+    }
+
+    @Test
     fun formatNumber_entero() {
         assertEquals("350", CostCalculator.formatNumber(350.0, maxDecimals = 1))
     }

@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
+import com.example.melirutas.cost.Mes
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -92,6 +93,7 @@ fun MeliRutasApp() {
     val zonasApp by mainViewModel.zonasApp.collectAsState()
     val perfilModo by mainViewModel.perfilModo.collectAsState()
     val perfilEstadisticas by mainViewModel.perfilEstadisticas.collectAsState()
+    val perfilMesInicio by mainViewModel.perfilMesInicio.collectAsState()
 
     val hideBar = tab == AppTab.LOTE &&
         (state is BatchViewModel.BatchState.Capture || state is BatchViewModel.BatchState.Processing)
@@ -227,7 +229,12 @@ fun MeliRutasApp() {
                     AppTab.PERFIL -> ProfileScreen(
                         modo = perfilModo,
                         stats = perfilEstadisticas,
-                        onModoChange = mainViewModel::setPerfilModo
+                        mesEtiqueta = Mes.etiqueta(perfilMesInicio),
+                        esMesActual = Mes.esActual(perfilMesInicio),
+                        onModoChange = mainViewModel::setPerfilModo,
+                        onMesAnterior = mainViewModel::perfilMesAnterior,
+                        onMesSiguiente = mainViewModel::perfilMesSiguiente,
+                        onMesActual = mainViewModel::irAPerfilMesActual
                     )
                 }
             }

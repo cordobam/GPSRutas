@@ -12,8 +12,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ChevronLeft
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -32,7 +38,12 @@ import androidx.compose.ui.unit.dp
 fun ProfileScreen(
     modo: PerfilModo,
     stats: PerfilEstadisticas,
-    onModoChange: (PerfilModo) -> Unit
+    mesEtiqueta: String,
+    esMesActual: Boolean,
+    onModoChange: (PerfilModo) -> Unit,
+    onMesAnterior: () -> Unit,
+    onMesSiguiente: () -> Unit,
+    onMesActual: () -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -58,6 +69,40 @@ fun ProfileScreen(
             }
         }
         Spacer(Modifier.height(12.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onMesAnterior) {
+                Icon(
+                    imageVector = Icons.Filled.ChevronLeft,
+                    contentDescription = "Mes anterior"
+                )
+            }
+            Text(
+                text = mesEtiqueta,
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+            IconButton(onClick = onMesSiguiente, enabled = !esMesActual) {
+                Icon(
+                    imageVector = Icons.Filled.ChevronRight,
+                    contentDescription = "Mes siguiente"
+                )
+            }
+        }
+        if (!esMesActual) {
+            FilledTonalButton(
+                onClick = onMesActual,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Ir al mes actual")
+            }
+            Spacer(Modifier.height(12.dp))
+        } else {
+            Spacer(Modifier.height(4.dp))
+        }
         if (modo == PerfilModo.ACTIVIDAD) {
             ActividadSection(stats)
         } else {
@@ -78,14 +123,13 @@ private fun ActividadSection(stats: PerfilEstadisticas) {
     val kpis = listOf(
         KpiDato("Viajes cerrados", stats.viajes, stats.pagados),
         KpiDato("Km totales", stats.kmTotales),
-        KpiDato("Neto total", stats.neto, "Cobrado ${stats.cobrado}"),
+        KpiDato("Cobrado", stats.cobrado, "Neto ${stats.neto}"),
         KpiDato("Mejor viaje", stats.mejorViaje)
     )
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         KpiGrid(kpis)
         PerfilCard(titulo = "Detalle") {
             Dato("Kilómetros por viaje", stats.kmPromedio)
-            Dato("Cobrado", stats.cobrado)
             Dato("Nafta", stats.nafta)
             Dato("Peaje", stats.peaje)
             Dato("Neto por viaje", stats.netoPromedio)

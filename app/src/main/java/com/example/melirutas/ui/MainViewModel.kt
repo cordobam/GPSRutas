@@ -7,6 +7,7 @@ import com.example.melirutas.codigos.RutaLogic
 import com.example.melirutas.codigos.ResumenRuta
 import com.example.melirutas.codigos.ValidacionConteo
 import com.example.melirutas.cost.CostCalculator
+import com.example.melirutas.cost.Mes
 import com.example.melirutas.cost.PeajeDireccion
 import com.example.melirutas.cost.Semana
 import com.example.melirutas.data.AppPreferences
@@ -288,11 +289,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         resumenRepository.todosLosResumenes()
             .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    /** Estadísticas globales que se muestran en la pantalla de perfil. */
+    /** Mes seleccionado en la pantalla de perfil. */
+    private val _perfilMesInicio = MutableStateFlow(Mes.inicioDe(System.currentTimeMillis()))
+    val perfilMesInicio: StateFlow<Long> = _perfilMesInicio.asStateFlow()
+
+    /** Estadísticas del mes seleccionado que se muestran en la pantalla de perfil. */
     val perfilEstadisticas: StateFlow<PerfilEstadisticas> = combine(
         todosCerrados,
-        todosLosResumenes
-    ) { viajes, resumenes ->
+        todosLosResumenes,
+        _perfilMesInicio
+    ) { viajes, resumenes, mesInicio ->
+        val viajes = viajes.filter { Mes.contiene(mesInicio, it.fechaInicio) }
+        val resumenes = resumenes.filter { Mes.pertenece(it.fecha, mesInicio) }
         val conPago = viajes.filter { it.pagoViaje != null && naftaDe(it) != null }
         val totalKm = viajes.sumOf { kmDe(it) ?: 0.0 }
         val totalNafta = viajes.sumOf { naftaDe(it) ?: 0.0 }
@@ -323,15 +331,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             kmTotales = "${CostCalculator.formatNumber(totalKm, 1)} km",
             kmPromedio = if (viajes.isEmpty()) SIN_DATO
             else "${CostCalculator.formatNumber(totalKm / viajes.size, 1)} km",
-            cobrado = CostCalculator.formatCurrency(totalCobrado),
+            cobrado = CostCalculator.formatCurrency(totalCobrado, 0),
             nafta = CostCalculator.formatCurrency(totalNafta),
             peaje = CostCalculator.formatCurrency(totalPeaje),
-            neto = CostCalculator.formatCurrency(totalNeto),
+            neto = CostCalculator.formatCurrency(totalNeto, 0),
             netoPromedio = if (conPago.isEmpty()) SIN_DATO
-            else CostCalculator.formatCurrency(totalNeto / conPago.size),
+            else CostCalculator.formatCurrency(totalNeto / conPago.size, 0),
             mejorViaje = mejor?.let { (viaje, monto) ->
-                val fecha = RutaLogic.formatearDia(RutaLogic.fechaDia(viaje.fechaInicio))
-                "$fecha · ${CostCalculator.formatCurrency(monto)}"
+                val fecha = java.text.SimpleDateFormat("dd/MM/yy", java.util.Locale.getDefault())
+                    .format(java.util.Date(viaje.fechaInicio))
+                "$fecha · ${CostCalculator.formatCurrency(monto, 0)}"
             } ?: SIN_DATO,
             pagados = "$pagados pagados · ${viajes.size - pagados} pendientes",
             paquetes = totalPaquetes.toString(),
@@ -408,6 +417,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setPerfilModo(modo: PerfilModo) {
         _perfilModo.value = modo
+    }
+
+    fun perfilMesAnterior() {
+        _perfilMesInicio.value = Mes.sumarMeses(_perfilMesInicio.value, -1)
+    }
+
+    fun perfilMesSiguiente() {
+        val siguiente = Mes.sumarMeses(_perfilMesInicio.value, 1)
+        if (siguiente <= Mes.inicioDe(System.currentTimeMillis())) {
+            _perfilMesInicio.value = siguiente
+        }
+    }
+
+    fun irAPerfilMesActual() {
+        _perfilMesInicio.value = Mes.inicioDe(System.currentTimeMillis())
     }
 
     fun onKmInicialChange(value: String) {
@@ -703,10 +727,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             viajes = "0",
             kmTotales = "0 km",
             kmPromedio = SIN_DATO,
-            cobrado = CostCalculator.formatCurrency(0.0),
+            cobrado = CostCalculator.formatCurrency(0.0, 0),
             nafta = CostCalculator.formatCurrency(0.0),
             peaje = CostCalculator.formatCurrency(0.0),
-            neto = CostCalculator.formatCurrency(0.0),
+            neto = CostCalculator.formatCurrency(0.0, 0),
             netoPromedio = SIN_DATO,
             mejorViaje = SIN_DATO,
             pagados = "0 pagados · 0 pendientes",
