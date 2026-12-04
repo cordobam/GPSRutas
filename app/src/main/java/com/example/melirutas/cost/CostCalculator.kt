@@ -68,12 +68,19 @@ object CostCalculator {
     }
 
     /** Formatea un monto como "$ 1.234,56" (miles con punto, decimales con coma). */
-    fun formatCurrency(value: Double): String {
-        val negative = value < 0.0
-        val cents = Math.round(Math.abs(value) * 100)
+    fun formatCurrency(value: Double, decimals: Int = 2): String {
+        require(decimals >= 0) { "decimals no puede ser negativo" }
 
-        val integerPart = cents / 100
-        val decimals = (cents % 100).toString().padStart(2, '0')
+        val negative = value < 0.0
+        val factor = Math.pow(10.0, decimals.toDouble()).toLong()
+        val scaled = Math.round(Math.abs(value) * factor)
+
+        val integerPart = scaled / factor
+        val decimalPart = if (decimals == 0) {
+            ""
+        } else {
+            (scaled % factor).toString().padStart(decimals, '0')
+        }
         val grouped = integerPart.toString()
             .reversed()
             .chunked(3)
@@ -84,8 +91,10 @@ object CostCalculator {
             if (negative) append("-")
             append("$ ")
             append(grouped)
-            append(",")
-            append(decimals)
+            if (decimalPart.isNotEmpty()) {
+                append(",")
+                append(decimalPart)
+            }
         }
     }
 
