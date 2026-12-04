@@ -15,19 +15,23 @@ class ResumenRutaRepository(private val dao: ResumenRutaDao) {
     suspend fun guardar(
         fecha: String,
         paquetes: Int?,
+        paquetesEntregados: Int?,
         paradas: Int?,
         puntos: Int?,
         primerPedidoEn: Long?,
-        ultimoPedidoEn: Long?
+        ultimoPedidoEn: Long?,
+        capturaZonasPath: String?
     ) {
         dao.guardar(
             ResumenRutaEntity(
                 fecha = fecha,
                 paquetes = paquetes,
+                paquetesEntregados = paquetesEntregados,
                 paradas = paradas,
                 puntos = puntos,
                 primerPedidoEn = primerPedidoEn,
-                ultimoPedidoEn = ultimoPedidoEn
+                ultimoPedidoEn = ultimoPedidoEn,
+                capturaZonasPath = capturaZonasPath
             )
         )
     }

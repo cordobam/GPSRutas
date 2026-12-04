@@ -8,6 +8,7 @@ import java.util.Locale
 sealed class ValidacionConteo {
     data class Ok(
         val paquetes: Int?,
+        val paquetesEntregados: Int?,
         val paradas: Int?,
         val puntos: Int?
     ) : ValidacionConteo()
@@ -17,12 +18,15 @@ sealed class ValidacionConteo {
 
 data class ResumenRuta(
     val paquetes: Int?,
+    val paquetesEntregados: Int?,
     val paradas: Int?,
     val puntos: Int?,
     val primera: Long?,
     val ultima: Long?,
     val duracionMillis: Long?,
-    val paquetesPorHora: Double?
+    val paquetesPorHora: Double?,
+    val tasaEntrega: Double?,
+    val capturaZonasPath: String?
 )
 
 object RutaLogic {
@@ -31,11 +35,15 @@ object RutaLogic {
 
     fun validarConteo(
         paquetesTexto: String,
+        paquetesEntregadosTexto: String,
         paradasTexto: String,
         puntosTexto: String
     ): ValidacionConteo {
         val (paquetes, errorPaquetes) = enteroOpcional(paquetesTexto, "Paquetes")
         if (errorPaquetes != null) return ValidacionConteo.Error(errorPaquetes)
+
+        val (entregados, errorEntregados) = enteroOpcional(paquetesEntregadosTexto, "Entregados")
+        if (errorEntregados != null) return ValidacionConteo.Error(errorEntregados)
 
         val (paradas, errorParadas) = enteroOpcional(paradasTexto, "Paradas")
         if (errorParadas != null) return ValidacionConteo.Error(errorParadas)
@@ -43,8 +51,13 @@ object RutaLogic {
         val (puntos, errorPuntos) = enteroOpcional(puntosTexto, "Puntos")
         if (errorPuntos != null) return ValidacionConteo.Error(errorPuntos)
 
+        if (paquetes != null && entregados != null && entregados > paquetes) {
+            return ValidacionConteo.Error("Entregados no puede ser mayor que paquetes.")
+        }
+
         return ValidacionConteo.Ok(
             paquetes = paquetes,
+            paquetesEntregados = entregados,
             paradas = paradas,
             puntos = puntos
         )
@@ -52,6 +65,7 @@ object RutaLogic {
 
     fun resumen(resumen: ResumenRutaEntity?): ResumenRuta {
         val paquetes = resumen?.paquetes
+        val entregados = resumen?.paquetesEntregados
         val paradas = resumen?.paradas
         val puntos = resumen?.puntos
         val primera = resumen?.primerPedidoEn
@@ -63,21 +77,31 @@ object RutaLogic {
             null
         }
 
-        val porHora = if (paquetes == null || duracion == null) {
+        val basePorHora = entregados ?: paquetes
+        val porHora = if (basePorHora == null || duracion == null) {
             null
         } else {
             val horas = duracion.toDouble() / UNA_HORA_MILLIS.toDouble()
-            paquetes / horas.coerceAtLeast(1.0)
+            basePorHora / horas.coerceAtLeast(1.0)
+        }
+
+        val tasaEntrega = if (paquetes != null && paquetes > 0 && entregados != null) {
+            entregados.toDouble() / paquetes.toDouble()
+        } else {
+            null
         }
 
         return ResumenRuta(
             paquetes = paquetes,
+            paquetesEntregados = entregados,
             paradas = paradas,
             puntos = puntos,
             primera = primera,
             ultima = ultima,
             duracionMillis = duracion,
-            paquetesPorHora = porHora
+            paquetesPorHora = porHora,
+            tasaEntrega = tasaEntrega,
+            capturaZonasPath = resumen?.capturaZonasPath
         )
     }
 

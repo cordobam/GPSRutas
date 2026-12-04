@@ -33,6 +33,8 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
 
 /** Pestañas de la barra inferior. */
 enum class AppTab { LOTE, REPARTO, COSTOS, RESUMEN, CONFIG, PERFIL }
@@ -56,6 +58,9 @@ data class PerfilEstadisticas(
     val mejorViaje: String,
     val pagados: String,
     val paquetes: String,
+    val paquetesEntregados: String,
+    val paquetesTotales: String,
+    val tasaEntrega: String,
     val paradas: String,
     val puntos: String,
     val paradasPromedio: String,
@@ -194,6 +199,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _paquetesText = MutableStateFlow("")
     val paquetesText: StateFlow<String> = _paquetesText.asStateFlow()
 
+    private val _paquetesEntregadosText = MutableStateFlow("")
+    val paquetesEntregadosText: StateFlow<String> = _paquetesEntregadosText.asStateFlow()
+
     private val _paradasText = MutableStateFlow("")
     val paradasText: StateFlow<String> = _paradasText.asStateFlow()
 
@@ -202,6 +210,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _primerPedidoEn = MutableStateFlow<Long?>(null)
     private val _ultimoPedidoEn = MutableStateFlow<Long?>(null)
+    private val _capturaZonasPath = MutableStateFlow<String?>(null)
+    val capturaZonasPath: StateFlow<String?> = _capturaZonasPath.asStateFlow()
 
     val puedeEditarResumen: StateFlow<Boolean> = combine(
         _fechaResumenSeleccionada,
@@ -317,6 +327,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val duraciones = resumenesDelDia.mapNotNull { it.second.duracionMillis }
         val porHora = resumenesDelDia.mapNotNull { it.second.paquetesPorHora }
         val totalPaquetes = resumenes.sumOf { it.paquetes ?: 0 }
+        val totalEntregados = resumenes.sumOf { it.paquetesEntregados ?: 0 }
         val totalParadas = resumenes.sumOf { it.paradas ?: 0 }
         val totalPuntos = resumenes.sumOf { it.puntos ?: 0 }
         val diasConResumen = resumenes.size
@@ -343,7 +354,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 "$fecha · ${CostCalculator.formatCurrency(monto, 0)}"
             } ?: SIN_DATO,
             pagados = "$pagados pagados · ${viajes.size - pagados} pendientes",
-            paquetes = totalPaquetes.toString(),
+            paquetes = totalEntregados.toString(),
+            paquetesEntregados = totalEntregados.toString(),
+            paquetesTotales = totalPaquetes.toString(),
+            tasaEntrega = if (totalPaquetes <= 0) SIN_DATO
+            else "${CostCalculator.formatNumber(totalEntregados.toDouble() / totalPaquetes.toDouble() * 100.0, 1)}%",
             paradas = totalParadas.toString(),
             puntos = totalPuntos.toString(),
             paradasPromedio = if (diasConResumen == 0) SIN_DATO
@@ -598,6 +613,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         programarGuardadoResumen()
     }
 
+    fun onPaquetesEntregadosChange(value: String) {
+        _paquetesEntregadosText.value = value
+        programarGuardadoResumen()
+    }
+
     fun onParadasChange(value: String) {
         _paradasText.value = value
         programarGuardadoResumen()
@@ -644,15 +664,84 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _mensajeResumen.value = null
     }
 
+    fun onCapturaZonaSeleccionada(uri: android.net.Uri) {
+        if (!puedeEditarResumen.value) return mensajeSoloLectura()
+        val fecha = _fechaResumenSeleccionada.value
+        viewModelScope.launch {
+            runCatching {
+                guardarCapturaZonaInterna(fecha, uri)
+            }.onSuccess { path ->
+                val anterior = _capturaZonasPath.value
+                _capturaZonasPath.value = path
+                if (anterior != null && anterior != path) borrarCapturaZona(anterior)
+                resumenRepository.guardar(
+                    fecha = fecha,
+                    paquetes = numeroOpcional(_paquetesText.value),
+                    paquetesEntregados = numeroOpcional(_paquetesEntregadosText.value),
+                    paradas = numeroOpcional(_paradasText.value),
+                    puntos = numeroOpcional(_puntosText.value),
+                    primerPedidoEn = _primerPedidoEn.value,
+                    ultimoPedidoEn = _ultimoPedidoEn.value,
+                    capturaZonasPath = path
+                )
+            }.onFailure {
+                _mensajeResumen.value = "No se pudo guardar la captura."
+            }
+        }
+    }
+
+    fun eliminarCapturaZona() {
+        if (!puedeEditarResumen.value) return mensajeSoloLectura()
+        val fecha = _fechaResumenSeleccionada.value
+        val anterior = _capturaZonasPath.value
+        viewModelScope.launch {
+            anterior?.let { borrarCapturaZona(it) }
+            _capturaZonasPath.value = null
+            resumenRepository.guardar(
+                fecha = fecha,
+                paquetes = numeroOpcional(_paquetesText.value),
+                paquetesEntregados = numeroOpcional(_paquetesEntregadosText.value),
+                paradas = numeroOpcional(_paradasText.value),
+                puntos = numeroOpcional(_puntosText.value),
+                primerPedidoEn = _primerPedidoEn.value,
+                ultimoPedidoEn = _ultimoPedidoEn.value,
+                capturaZonasPath = null
+            )
+        }
+    }
+
+    private suspend fun guardarCapturaZonaInterna(fecha: String, uri: android.net.Uri): String =
+        withContext(Dispatchers.IO) {
+            val app = getApplication<Application>()
+            val dir = java.io.File(app.filesDir, "resumen_zonas").apply { mkdirs() }
+            val extension = when (app.contentResolver.getType(uri)?.lowercase()) {
+                "image/png" -> "png"
+                "image/webp" -> "webp"
+                else -> "jpg"
+            }
+            val destino = java.io.File(dir, "${fecha}_${System.currentTimeMillis()}.$extension")
+            app.contentResolver.openInputStream(uri)?.use { input ->
+                destino.outputStream().use { output -> input.copyTo(output) }
+            } ?: error("No se pudo abrir la imagen")
+            "resumen_zonas/${destino.name}"
+        }
+
+    private suspend fun borrarCapturaZona(path: String) = withContext(Dispatchers.IO) {
+        val archivo = java.io.File(getApplication<Application>().filesDir, path)
+        if (archivo.exists()) archivo.delete()
+    }
+
     private fun cargarResumen(fecha: String) {
         guardadoResumenJob?.cancel()
         viewModelScope.launch {
             val guardado = resumenRepository.porFecha(fecha).first()
             _paquetesText.value = guardado?.paquetes?.toString() ?: ""
+            _paquetesEntregadosText.value = guardado?.paquetesEntregados?.toString() ?: ""
             _paradasText.value = guardado?.paradas?.toString() ?: ""
             _puntosText.value = guardado?.puntos?.toString() ?: ""
             _primerPedidoEn.value = guardado?.primerPedidoEn
             _ultimoPedidoEn.value = guardado?.ultimoPedidoEn
+            _capturaZonasPath.value = guardado?.capturaZonasPath
         }
     }
 
@@ -661,6 +750,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
         when (val validacion = RutaLogic.validarConteo(
             paquetesTexto = _paquetesText.value,
+            paquetesEntregadosTexto = _paquetesEntregadosText.value,
             paradasTexto = _paradasText.value,
             puntosTexto = _puntosText.value
         )) {
@@ -674,10 +764,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             resumenRepository.guardar(
                 fecha = _fechaResumenSeleccionada.value,
                 paquetes = numeroOpcional(_paquetesText.value),
+                paquetesEntregados = numeroOpcional(_paquetesEntregadosText.value),
                 paradas = numeroOpcional(_paradasText.value),
                 puntos = numeroOpcional(_puntosText.value),
                 primerPedidoEn = _primerPedidoEn.value,
-                ultimoPedidoEn = _ultimoPedidoEn.value
+                ultimoPedidoEn = _ultimoPedidoEn.value,
+                capturaZonasPath = _capturaZonasPath.value
             )
         }
     }
@@ -735,6 +827,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             mejorViaje = SIN_DATO,
             pagados = "0 pagados · 0 pendientes",
             paquetes = "0",
+            paquetesEntregados = "0",
+            paquetesTotales = "0",
+            tasaEntrega = SIN_DATO,
             paradas = "0",
             puntos = "0",
             paradasPromedio = SIN_DATO,

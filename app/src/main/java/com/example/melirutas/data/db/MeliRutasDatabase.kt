@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [TripEntity::class, DeliveryCodeEntity::class, ResumenRutaEntity::class],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class MeliRutasDatabase : RoomDatabase() {
@@ -71,6 +71,18 @@ abstract class MeliRutasDatabase : RoomDatabase() {
             }
         }
 
+        /** Agrega entregados y captura de zonas al resumen diario. */
+        internal val MIGRACION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE resumen_ruta ADD COLUMN paquetesEntregados INTEGER")
+                db.execSQL("ALTER TABLE resumen_ruta ADD COLUMN capturaZonasPath TEXT")
+                db.execSQL(
+                    "UPDATE resumen_ruta SET paquetesEntregados = paquetes " +
+                        "WHERE paquetesEntregados IS NULL AND paquetes IS NOT NULL"
+                )
+            }
+        }
+
         fun getInstance(context: Context): MeliRutasDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
@@ -78,7 +90,13 @@ abstract class MeliRutasDatabase : RoomDatabase() {
                     MeliRutasDatabase::class.java,
                     "meli_rutas.db"
                 )
-                    .addMigrations(MIGRACION_1_2, MIGRACION_2_3, MIGRACION_3_4, MIGRACION_4_5)
+                    .addMigrations(
+                        MIGRACION_1_2,
+                        MIGRACION_2_3,
+                        MIGRACION_3_4,
+                        MIGRACION_4_5,
+                        MIGRACION_5_6
+                    )
                     .build()
                     .also { instance = it }
             }

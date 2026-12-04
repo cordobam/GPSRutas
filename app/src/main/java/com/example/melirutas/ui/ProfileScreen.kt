@@ -141,13 +141,16 @@ private fun ActividadSection(stats: PerfilEstadisticas) {
 private fun RendimientoSection(stats: PerfilEstadisticas) {
     val kpis = listOf(
         KpiDato("Mejor día", stats.mejorDia, stats.mejorDiaRendimiento),
-        KpiDato("Paquetes entregados", stats.paquetes),
+        KpiDato("Entregas", "${stats.paquetesEntregados}/${stats.paquetesTotales}", stats.tasaEntrega),
         KpiDato("Paradas promedio", stats.paradasPromedio),
         KpiDato("Puntos promedio", stats.puntosPromedio)
     )
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         KpiGrid(kpis)
         PerfilCard(titulo = "Detalle") {
+            Dato("Entregados", stats.paquetesEntregados)
+            Dato("Total paquetes", stats.paquetesTotales)
+            Dato("Tasa de entrega", stats.tasaEntrega)
             Dato("Duración promedio", stats.duracionPromedio)
             Dato("Paradas", stats.paradas)
             Dato("Puntos", stats.puntos)
