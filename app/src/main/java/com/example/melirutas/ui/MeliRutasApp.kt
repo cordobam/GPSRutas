@@ -209,6 +209,8 @@ fun MeliRutasApp() {
                         onPuntosChange = mainViewModel::onPuntosChange,
                         onMarcarPrimero = mainViewModel::marcarPrimerPedido,
                         onMarcarUltimo = mainViewModel::marcarUltimoPedido,
+                        onCambiarHoraPrimero = mainViewModel::cambiarHoraPrimerPedido,
+                        onCambiarHoraUltimo = mainViewModel::cambiarHoraUltimoPedido,
                         onLimpiarHorarios = mainViewModel::limpiarHorarios,
                         onCapturaZonaSeleccionada = mainViewModel::onCapturaZonaSeleccionada,
                         onEliminarCapturaZona = mainViewModel::eliminarCapturaZona,

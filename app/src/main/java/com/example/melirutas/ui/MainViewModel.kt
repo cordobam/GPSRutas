@@ -652,6 +652,49 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         programarGuardadoResumen(0L)
     }
 
+    fun cambiarHoraPrimerPedido(hora: Int, minuto: Int) {
+        if (!puedeEditarResumen.value) return mensajeSoloLectura()
+
+        val nueva = RutaLogic.combinarFechaHora(_fechaResumenSeleccionada.value, hora, minuto)
+        if (nueva == null) {
+            _mensajeResumen.value = "No se pudo interpretar la fecha."
+            return
+        }
+
+        val ultima = _ultimoPedidoEn.value
+        if (ultima != null && nueva > ultima) {
+            _mensajeResumen.value = "El primer pedido no puede ser posterior al último."
+            return
+        }
+
+        _primerPedidoEn.value = nueva
+        programarGuardadoResumen(0L)
+    }
+
+    fun cambiarHoraUltimoPedido(hora: Int, minuto: Int) {
+        if (!puedeEditarResumen.value) return mensajeSoloLectura()
+
+        val primera = _primerPedidoEn.value
+        if (primera == null) {
+            _mensajeResumen.value = "Marcá primero el primer pedido."
+            return
+        }
+
+        val nueva = RutaLogic.combinarFechaHora(_fechaResumenSeleccionada.value, hora, minuto)
+        if (nueva == null) {
+            _mensajeResumen.value = "No se pudo interpretar la fecha."
+            return
+        }
+
+        if (nueva < primera) {
+            _mensajeResumen.value = "El último pedido no puede ser anterior al primero."
+            return
+        }
+
+        _ultimoPedidoEn.value = nueva
+        programarGuardadoResumen(0L)
+    }
+
     fun limpiarHorarios() {
         if (!puedeEditarResumen.value) return mensajeSoloLectura()
 

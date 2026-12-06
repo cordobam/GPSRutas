@@ -2,6 +2,7 @@ package com.example.melirutas.codigos
 
 import com.example.melirutas.data.db.ResumenRutaEntity
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -107,6 +108,27 @@ object RutaLogic {
 
     fun fechaDia(millis: Long): String =
         SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date(millis))
+
+    fun horaDe(millis: Long): Int =
+        Calendar.getInstance().apply { timeInMillis = millis }.get(Calendar.HOUR_OF_DAY)
+
+    fun minutoDe(millis: Long): Int =
+        Calendar.getInstance().apply { timeInMillis = millis }.get(Calendar.MINUTE)
+
+    /** Combina una fecha "yyyy-MM-dd" con la hora y minuto indicados. */
+    fun combinarFechaHora(fecha: String, hora: Int, minuto: Int): Long? {
+        val dia = runCatching {
+            SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(fecha)
+        }.getOrNull() ?: return null
+
+        return Calendar.getInstance().apply {
+            time = dia
+            set(Calendar.HOUR_OF_DAY, hora)
+            set(Calendar.MINUTE, minuto)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }.timeInMillis
+    }
 
     fun formatearDia(fecha: String): String = runCatching {
         val entrada = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(fecha)

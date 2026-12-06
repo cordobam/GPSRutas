@@ -22,6 +22,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
@@ -30,6 +32,7 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
@@ -41,6 +44,8 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimeInput
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -67,6 +72,8 @@ import java.io.File
 
 private enum class ResumenModo { CANTIDAD, ZONA }
 
+private enum class HorarioEditando { PRIMERO, ULTIMO }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CodesScreen(
@@ -88,6 +95,8 @@ fun CodesScreen(
     onPuntosChange: (String) -> Unit,
     onMarcarPrimero: () -> Unit,
     onMarcarUltimo: () -> Unit,
+    onCambiarHoraPrimero: (Int, Int) -> Unit,
+    onCambiarHoraUltimo: (Int, Int) -> Unit,
     onLimpiarHorarios: () -> Unit,
     onCapturaZonaSeleccionada: (Uri) -> Unit,
     onEliminarCapturaZona: () -> Unit,
@@ -96,6 +105,7 @@ fun CodesScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     var menuDiaAbierto by rememberSaveable { mutableStateOf(false) }
     var modo by rememberSaveable { mutableStateOf(ResumenModo.CANTIDAD) }
+    var horarioEditando by rememberSaveable { mutableStateOf<HorarioEditando?>(null) }
     val hoy = RutaLogic.fechaDia(System.currentTimeMillis())
 
     LaunchedEffect(mensaje) {
@@ -299,16 +309,40 @@ fun CodesScreen(
                                 }
                             }
                             Spacer(Modifier.height(12.dp))
-                            Text(
-                                text = "Primero: ${resumen.primera?.let { RutaLogic.formatearFechaHora(it) } ?: "—"}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = "Último: ${resumen.ultima?.let { RutaLogic.formatearFechaHora(it) } ?: "—"}",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "Primero: ${resumen.primera?.let { RutaLogic.formatearFechaHora(it) } ?: "—"}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                IconButton(
+                                    onClick = { horarioEditando = HorarioEditando.PRIMERO },
+                                    enabled = puedeEditar
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Edit,
+                                        contentDescription = "Editar hora del primer paquete"
+                                    )
+                                }
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "Último: ${resumen.ultima?.let { RutaLogic.formatearFechaHora(it) } ?: "—"}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                IconButton(
+                                    onClick = { horarioEditando = HorarioEditando.ULTIMO },
+                                    enabled = puedeEditar
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Edit,
+                                        contentDescription = "Editar hora del último paquete"
+                                    )
+                                }
+                            }
                             if (resumen.primera != null || resumen.ultima != null) {
                                 TextButton(onClick = onLimpiarHorarios, enabled = puedeEditar) {
                                     Text("Limpiar horarios")
@@ -381,6 +415,51 @@ fun CodesScreen(
                 }
             }
         }
+    }
+    val editando = horarioEditando
+    if (editando != null) {
+        val base = when (editando) {
+            HorarioEditando.PRIMERO -> resumen.primera
+            HorarioEditando.ULTIMO -> resumen.ultima
+        } ?: System.currentTimeMillis()
+        val timePickerState = rememberTimePickerState(
+            initialHour = RutaLogic.horaDe(base),
+            initialMinute = RutaLogic.minutoDe(base),
+            is24Hour = true
+        )
+        AlertDialog(
+            onDismissRequest = { horarioEditando = null },
+            title = {
+                Text(
+                    if (editando == HorarioEditando.PRIMERO) {
+                        "Hora del primer paquete"
+                    } else {
+                        "Hora del último paquete"
+                    }
+                )
+            },
+            text = { TimeInput(state = timePickerState) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val hora = timePickerState.hour
+                        val minuto = timePickerState.minute
+                        when (editando) {
+                            HorarioEditando.PRIMERO -> onCambiarHoraPrimero(hora, minuto)
+                            HorarioEditando.ULTIMO -> onCambiarHoraUltimo(hora, minuto)
+                        }
+                        horarioEditando = null
+                    }
+                ) {
+                    Text("Aceptar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { horarioEditando = null }) {
+                    Text("Cancelar")
+                }
+            }
+        )
     }
 }
 

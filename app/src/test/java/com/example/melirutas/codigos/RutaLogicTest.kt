@@ -1,6 +1,7 @@
 package com.example.melirutas.codigos
 
 import com.example.melirutas.data.db.ResumenRutaEntity
+import java.util.Calendar
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -201,5 +202,32 @@ class RutaLogicTest {
         assertEquals(8, resultado.paradas)
         assertEquals(25, resultado.puntos)
         assertEquals(10.0, resultado.paquetesPorHora!!, 0.001)
+    }
+
+    @Test
+    fun combinarFechaHora_usaFechaYHora() {
+        val millis = RutaLogic.combinarFechaHora("2026-11-18", 14, 35)!!
+
+        val calendario = Calendar.getInstance().apply { timeInMillis = millis }
+        assertEquals(2026, calendario.get(Calendar.YEAR))
+        assertEquals(Calendar.NOVEMBER, calendario.get(Calendar.MONTH))
+        assertEquals(18, calendario.get(Calendar.DAY_OF_MONTH))
+        assertEquals(14, calendario.get(Calendar.HOUR_OF_DAY))
+        assertEquals(35, calendario.get(Calendar.MINUTE))
+        assertEquals(0, calendario.get(Calendar.SECOND))
+        assertEquals(0, calendario.get(Calendar.MILLISECOND))
+    }
+
+    @Test
+    fun combinarFechaHora_fechaInvalida_devuelveNull() {
+        assertNull(RutaLogic.combinarFechaHora("abc", 10, 0))
+    }
+
+    @Test
+    fun horaDeYMinutoDe_extraenValores() {
+        val millis = RutaLogic.combinarFechaHora("2026-11-18", 9, 7)!!
+
+        assertEquals(9, RutaLogic.horaDe(millis))
+        assertEquals(7, RutaLogic.minutoDe(millis))
     }
 }
