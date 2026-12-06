@@ -44,6 +44,30 @@ class MeliRutasDatabaseMigrationTest {
         assertFalse(sql.contains("trips", ignoreCase = true))
     }
 
+    @Test
+    fun migracion_5_6_agregaEntregadosYCapturaConBackfill() {
+        val captura = CapturaSql()
+        val db = Proxy.newProxyInstance(
+            SupportSQLiteDatabase::class.java.classLoader,
+            arrayOf(SupportSQLiteDatabase::class.java),
+            captura
+        ) as SupportSQLiteDatabase
+
+        val migracion = MeliRutasDatabase.MIGRACION_5_6
+
+        assertEquals(5, migracion.startVersion)
+        assertEquals(6, migracion.endVersion)
+
+        migracion.migrate(db)
+
+        assertEquals(3, captura.sentencias.size)
+        assertTrue(captura.sentencias[0].contains("ALTER TABLE resumen_ruta ADD COLUMN paquetesEntregados INTEGER"))
+        assertTrue(captura.sentencias[1].contains("ALTER TABLE resumen_ruta ADD COLUMN capturaZonasPath TEXT"))
+        assertTrue(captura.sentencias[2].contains("UPDATE resumen_ruta SET paquetesEntregados = paquetes"))
+        assertTrue(captura.sentencias.none { it.contains("DROP", ignoreCase = true) })
+        assertTrue(captura.sentencias.none { it.contains("DELETE FROM", ignoreCase = true) })
+    }
+
     private class CapturaSql : InvocationHandler {
         val sentencias = mutableListOf<String>()
 

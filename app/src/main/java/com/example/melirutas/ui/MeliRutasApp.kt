@@ -83,10 +83,12 @@ fun MeliRutasApp() {
     val diasDisponibles by mainViewModel.diasDisponibles.collectAsState()
     val resumenDelDia by mainViewModel.resumenDelDia.collectAsState()
     val paquetesText by mainViewModel.paquetesText.collectAsState()
+    val paquetesEntregadosText by mainViewModel.paquetesEntregadosText.collectAsState()
     val paradasText by mainViewModel.paradasText.collectAsState()
     val puntosText by mainViewModel.puntosText.collectAsState()
     val puedeEditarResumen by mainViewModel.puedeEditarResumen.collectAsState()
     val mensajeResumen by mainViewModel.mensajeResumen.collectAsState()
+    val capturaZonasPath by mainViewModel.capturaZonasPath.collectAsState()
     val precioPeajeText by mainViewModel.precioPeajeText.collectAsState()
     val tarifaPeajeText by mainViewModel.tarifaPeajeText.collectAsState()
     val nuevaZonaAppText by mainViewModel.nuevaZonaAppText.collectAsState()
@@ -193,18 +195,25 @@ fun MeliRutasApp() {
                         diasDisponibles = diasDisponibles,
                         resumen = resumenDelDia,
                         paquetesText = paquetesText,
+                        paquetesEntregadosText = paquetesEntregadosText,
                         paradasText = paradasText,
                         puntosText = puntosText,
                         puedeEditar = puedeEditarResumen,
                         mensaje = mensajeResumen,
+                        capturaZonasPath = capturaZonasPath,
                         onSeleccionarDia = mainViewModel::seleccionarDia,
                         onIrAHoy = mainViewModel::irAHoy,
                         onPaquetesChange = mainViewModel::onPaquetesChange,
+                        onPaquetesEntregadosChange = mainViewModel::onPaquetesEntregadosChange,
                         onParadasChange = mainViewModel::onParadasChange,
                         onPuntosChange = mainViewModel::onPuntosChange,
                         onMarcarPrimero = mainViewModel::marcarPrimerPedido,
                         onMarcarUltimo = mainViewModel::marcarUltimoPedido,
+                        onCambiarHoraPrimero = mainViewModel::cambiarHoraPrimerPedido,
+                        onCambiarHoraUltimo = mainViewModel::cambiarHoraUltimoPedido,
                         onLimpiarHorarios = mainViewModel::limpiarHorarios,
+                        onCapturaZonaSeleccionada = mainViewModel::onCapturaZonaSeleccionada,
+                        onEliminarCapturaZona = mainViewModel::eliminarCapturaZona,
                         onLimpiarMensaje = mainViewModel::limpiarMensajeResumen
                     )
 

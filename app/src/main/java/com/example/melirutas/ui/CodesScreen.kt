@@ -1,6 +1,14 @@
 package com.example.melirutas.ui
 
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -14,6 +22,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenuItem
@@ -22,30 +32,47 @@ import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimeInput
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.example.melirutas.codigos.RutaLogic
 import com.example.melirutas.codigos.ResumenRuta
+import com.example.melirutas.codigos.RutaLogic
 import com.example.melirutas.cost.CostCalculator
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+
+private enum class ResumenModo { CANTIDAD, ZONA }
+
+private enum class HorarioEditando { PRIMERO, ULTIMO }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -54,22 +81,31 @@ fun CodesScreen(
     diasDisponibles: List<String>,
     resumen: ResumenRuta,
     paquetesText: String,
+    paquetesEntregadosText: String,
     paradasText: String,
     puntosText: String,
     puedeEditar: Boolean,
     mensaje: String?,
+    capturaZonasPath: String?,
     onSeleccionarDia: (String) -> Unit,
     onIrAHoy: () -> Unit,
     onPaquetesChange: (String) -> Unit,
+    onPaquetesEntregadosChange: (String) -> Unit,
     onParadasChange: (String) -> Unit,
     onPuntosChange: (String) -> Unit,
     onMarcarPrimero: () -> Unit,
     onMarcarUltimo: () -> Unit,
+    onCambiarHoraPrimero: (Int, Int) -> Unit,
+    onCambiarHoraUltimo: (Int, Int) -> Unit,
     onLimpiarHorarios: () -> Unit,
+    onCapturaZonaSeleccionada: (Uri) -> Unit,
+    onEliminarCapturaZona: () -> Unit,
     onLimpiarMensaje: () -> Unit
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     var menuDiaAbierto by rememberSaveable { mutableStateOf(false) }
+    var modo by rememberSaveable { mutableStateOf(ResumenModo.CANTIDAD) }
+    var horarioEditando by rememberSaveable { mutableStateOf<HorarioEditando?>(null) }
     val hoy = RutaLogic.fechaDia(System.currentTimeMillis())
 
     LaunchedEffect(mensaje) {
@@ -154,6 +190,23 @@ fun CodesScreen(
                 }
             }
 
+            item {
+                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                    SegmentedButton(
+                        selected = modo == ResumenModo.CANTIDAD,
+                        onClick = { modo = ResumenModo.CANTIDAD },
+                        shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
+                        label = { Text("Resumen cant.", maxLines = 1) }
+                    )
+                    SegmentedButton(
+                        selected = modo == ResumenModo.ZONA,
+                        onClick = { modo = ResumenModo.ZONA },
+                        shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
+                        label = { Text("Resumen zona", maxLines = 1) }
+                    )
+                }
+            }
+
             if (!puedeEditar) {
                 item {
                     Card(
@@ -173,162 +226,240 @@ fun CodesScreen(
                 }
             }
 
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
-                ) {
-                    Column(Modifier.padding(16.dp)) {
-                        SeccionTitulo("Conteo")
-                        Spacer(Modifier.height(10.dp))
-                        OutlinedTextField(
-                            value = paquetesText,
-                            onValueChange = onPaquetesChange,
-                            enabled = puedeEditar,
-                            label = { Text("Paquetes") },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.fillMaxWidth()
+            if (modo == ResumenModo.CANTIDAD) {
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant
                         )
-                        Spacer(Modifier.height(8.dp))
-                        OutlinedTextField(
-                            value = paradasText,
-                            onValueChange = onParadasChange,
-                            enabled = puedeEditar,
-                            label = { Text("Paradas") },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        OutlinedTextField(
-                            value = puntosText,
-                            onValueChange = onPuntosChange,
-                            enabled = puedeEditar,
-                            label = { Text("Puntos") },
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
-            }
-
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
-                ) {
-                    Column(Modifier.padding(16.dp)) {
-                        SeccionTitulo("Horarios")
-                        Spacer(Modifier.height(10.dp))
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            FilledTonalButton(
-                                onClick = onMarcarPrimero,
+                    ) {
+                        Column(Modifier.padding(16.dp)) {
+                            SeccionTitulo("Conteo")
+                            Spacer(Modifier.height(10.dp))
+                            OutlinedTextField(
+                                value = paquetesText,
+                                onValueChange = onPaquetesChange,
                                 enabled = puedeEditar,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(
-                                    if (resumen.primera == null) {
-                                        "Marcar primero"
-                                    } else {
-                                        "Actualizar primero"
-                                    }
-                                )
-                            }
-                            FilledTonalButton(
-                                onClick = onMarcarUltimo,
-                                enabled = puedeEditar && resumen.primera != null,
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(
-                                    if (resumen.ultima == null) {
-                                        "Marcar último"
-                                    } else {
-                                        "Actualizar último"
-                                    }
-                                )
-                            }
+                                label = { Text("Paquetes (total)") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedTextField(
+                                value = paquetesEntregadosText,
+                                onValueChange = onPaquetesEntregadosChange,
+                                enabled = puedeEditar,
+                                label = { Text("Entregados") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedTextField(
+                                value = paradasText,
+                                onValueChange = onParadasChange,
+                                enabled = puedeEditar,
+                                label = { Text("Paradas") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Spacer(Modifier.height(8.dp))
+                            OutlinedTextField(
+                                value = puntosText,
+                                onValueChange = onPuntosChange,
+                                enabled = puedeEditar,
+                                label = { Text("Puntos") },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                modifier = Modifier.fillMaxWidth()
+                            )
                         }
-                        Spacer(Modifier.height(12.dp))
-                        Text(
-                            text = "Primero: ${resumen.primera?.let { RutaLogic.formatearFechaHora(it) } ?: "—"}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                }
+
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant
                         )
-                        Text(
-                            text = "Último: ${resumen.ultima?.let { RutaLogic.formatearFechaHora(it) } ?: "—"}",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        if (resumen.primera != null || resumen.ultima != null) {
-                            TextButton(
-                                onClick = onLimpiarHorarios,
-                                enabled = puedeEditar
-                            ) {
-                                Text("Limpiar horarios")
+                    ) {
+                        Column(Modifier.padding(16.dp)) {
+                            SeccionTitulo("Horarios")
+                            Spacer(Modifier.height(10.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                FilledTonalButton(
+                                    onClick = onMarcarPrimero,
+                                    enabled = puedeEditar,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(if (resumen.primera == null) "Marcar primero" else "Actualizar primero")
+                                }
+                                FilledTonalButton(
+                                    onClick = onMarcarUltimo,
+                                    enabled = puedeEditar && resumen.primera != null,
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(if (resumen.ultima == null) "Marcar último" else "Actualizar último")
+                                }
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "Primero: ${resumen.primera?.let { RutaLogic.formatearFechaHora(it) } ?: "—"}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                IconButton(
+                                    onClick = { horarioEditando = HorarioEditando.PRIMERO },
+                                    enabled = puedeEditar
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Edit,
+                                        contentDescription = "Editar hora del primer paquete"
+                                    )
+                                }
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = "Último: ${resumen.ultima?.let { RutaLogic.formatearFechaHora(it) } ?: "—"}",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                IconButton(
+                                    onClick = { horarioEditando = HorarioEditando.ULTIMO },
+                                    enabled = puedeEditar
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Edit,
+                                        contentDescription = "Editar hora del último paquete"
+                                    )
+                                }
+                            }
+                            if (resumen.primera != null || resumen.ultima != null) {
+                                TextButton(onClick = onLimpiarHorarios, enabled = puedeEditar) {
+                                    Text("Limpiar horarios")
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            item {
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.surfaceVariant
-                    )
-                ) {
-                    Column(Modifier.padding(16.dp)) {
-                        SeccionTitulo("Resultado")
-                        Spacer(Modifier.height(14.dp))
-                        Row(Modifier.fillMaxWidth()) {
-                            Metrica(
-                                valor = resumen.paquetes?.toString() ?: "—",
-                                etiqueta = "Paquetes",
-                                modifier = Modifier.weight(1f)
-                            )
-                            Metrica(
-                                valor = resumen.paradas?.toString() ?: "—",
-                                etiqueta = "Paradas",
-                                modifier = Modifier.weight(1f)
-                            )
-                            Metrica(
-                                valor = resumen.puntos?.toString() ?: "—",
-                                etiqueta = "Puntos",
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        Spacer(Modifier.height(12.dp))
-                        Row(Modifier.fillMaxWidth()) {
-                            Metrica(
-                                valor = resumen.duracionMillis
-                                    ?.let { RutaLogic.formatearDuracion(it) } ?: "—",
-                                etiqueta = "Duración",
-                                modifier = Modifier.weight(1f)
-                            )
-                            Metrica(
-                                valor = resumen.paquetesPorHora
-                                    ?.let { "${CostCalculator.formatNumber(it, 1)}/h" } ?: "—",
-                                etiqueta = "Paquetes/hora",
-                                modifier = Modifier.weight(1f),
-                                destacado = true
-                            )
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant
+                        )
+                    ) {
+                        Column(Modifier.padding(16.dp)) {
+                            SeccionTitulo("Resultado")
+                            Spacer(Modifier.height(14.dp))
+                            Row(Modifier.fillMaxWidth()) {
+                                Metrica(
+                                    valor = resumen.paquetesEntregados?.toString() ?: "—",
+                                    etiqueta = "Entregados",
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Metrica(
+                                    valor = resumen.paquetes?.toString() ?: "—",
+                                    etiqueta = "Total",
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Metrica(
+                                    valor = resumen.tasaEntrega?.let {
+                                        "${CostCalculator.formatNumber(it * 100.0, 1)}%"
+                                    } ?: "—",
+                                    etiqueta = "% entrega",
+                                    modifier = Modifier.weight(1f),
+                                    destacado = true
+                                )
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            Row(Modifier.fillMaxWidth()) {
+                                Metrica(
+                                    valor = resumen.duracionMillis?.let { RutaLogic.formatearDuracion(it) } ?: "—",
+                                    etiqueta = "Duración",
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Metrica(
+                                    valor = resumen.paquetesPorHora?.let { "${CostCalculator.formatNumber(it, 1)}/h" } ?: "—",
+                                    etiqueta = "Paquetes/hora",
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Metrica(
+                                    valor = resumen.paradas?.toString() ?: "—",
+                                    etiqueta = "Paradas",
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
                         }
                     }
+                }
+            } else {
+                item {
+                    CapturaZonaCard(
+                        capturaZonasPath = capturaZonasPath,
+                        puedeEditar = puedeEditar,
+                        onCapturaSeleccionada = onCapturaZonaSeleccionada,
+                        onEliminarCaptura = onEliminarCapturaZona
+                    )
                 }
             }
         }
+    }
+    val editando = horarioEditando
+    if (editando != null) {
+        val base = when (editando) {
+            HorarioEditando.PRIMERO -> resumen.primera
+            HorarioEditando.ULTIMO -> resumen.ultima
+        } ?: System.currentTimeMillis()
+        val timePickerState = rememberTimePickerState(
+            initialHour = RutaLogic.horaDe(base),
+            initialMinute = RutaLogic.minutoDe(base),
+            is24Hour = true
+        )
+        AlertDialog(
+            onDismissRequest = { horarioEditando = null },
+            title = {
+                Text(
+                    if (editando == HorarioEditando.PRIMERO) {
+                        "Hora del primer paquete"
+                    } else {
+                        "Hora del último paquete"
+                    }
+                )
+            },
+            text = { TimeInput(state = timePickerState) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val hora = timePickerState.hour
+                        val minuto = timePickerState.minute
+                        when (editando) {
+                            HorarioEditando.PRIMERO -> onCambiarHoraPrimero(hora, minuto)
+                            HorarioEditando.ULTIMO -> onCambiarHoraUltimo(hora, minuto)
+                        }
+                        horarioEditando = null
+                    }
+                ) {
+                    Text("Aceptar")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { horarioEditando = null }) {
+                    Text("Cancelar")
+                }
+            }
+        )
     }
 }
 
@@ -368,6 +499,85 @@ private fun Metrica(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
+    }
+}
+
+@Composable
+private fun CapturaZonaCard(
+    capturaZonasPath: String?,
+    puedeEditar: Boolean,
+    onCapturaSeleccionada: (Uri) -> Unit,
+    onEliminarCaptura: () -> Unit
+) {
+    val context = LocalContext.current
+    val bitmap by produceState<android.graphics.Bitmap?>(initialValue = null, capturaZonasPath) {
+        value = withContext(Dispatchers.IO) {
+            capturaZonasPath?.let { path ->
+                val archivo = File(context.filesDir, path)
+                if (archivo.exists()) BitmapFactory.decodeFile(archivo.absolutePath) else null
+            }
+        }
+    }
+
+    val photoPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri -> if (uri != null) onCapturaSeleccionada(uri) }
+
+    val docPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri -> if (uri != null) onCapturaSeleccionada(uri) }
+
+    fun abrirGaleria() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+        } else {
+            docPicker.launch(arrayOf("image/*"))
+        }
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            SeccionTitulo("Captura de zonas")
+            Spacer(Modifier.height(10.dp))
+            if (bitmap != null) {
+                Image(
+                    bitmap = bitmap!!.asImageBitmap(),
+                    contentDescription = "Captura de zonas",
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(320.dp),
+                    contentScale = ContentScale.Fit
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(180.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "Sin captura para este día",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(onClick = ::abrirGaleria, enabled = puedeEditar) {
+                    Text(if (capturaZonasPath == null) "Subir captura" else "Reemplazar")
+                }
+                if (capturaZonasPath != null) {
+                    TextButton(onClick = onEliminarCaptura, enabled = puedeEditar) {
+                        Text("Quitar")
+                    }
+                }
+            }
+        }
     }
 }
 
