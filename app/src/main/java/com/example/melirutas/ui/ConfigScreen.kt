@@ -23,6 +23,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import com.example.melirutas.ui.theme.FieldShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -78,6 +79,7 @@ fun ConfigScreen(
                 )
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
+                    shape = FieldShape,
                     value = precioNaftaText,
                     onValueChange = onPrecioNaftaChange,
                     label = { Text("Precio de la nafta") },
@@ -101,6 +103,7 @@ fun ConfigScreen(
                 )
                 Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
+                    shape = FieldShape,
                     value = rendimientoText,
                     onValueChange = onRendimientoChange,
                     label = { Text("Rendimiento del auto") },
@@ -139,6 +142,7 @@ fun ConfigScreen(
                 )
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
+                    shape = FieldShape,
                     value = precioPeajeText,
                     onValueChange = onPrecioPeajeChange,
                     label = { Text("Precio por cruce") },
@@ -183,6 +187,7 @@ fun ConfigScreen(
                 )
                 Spacer(Modifier.height(8.dp))
                 OutlinedTextField(
+                    shape = FieldShape,
                     value = nuevaZonaAppText,
                     onValueChange = {
                         onNuevaZonaAppChange(it)
@@ -247,6 +252,7 @@ private fun ZonaAppItem(
     Row(verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             OutlinedTextField(
+                shape = FieldShape,
                 value = texto,
                 onValueChange = {
                     texto = it

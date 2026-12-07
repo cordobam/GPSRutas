@@ -27,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import com.example.melirutas.ui.theme.FieldShape
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -217,6 +218,7 @@ private fun StopEditor(
             Spacer(Modifier.height(10.dp))
 
             OutlinedTextField(
+                shape = FieldShape,
                 value = stop.street,
                 onValueChange = { onUpdate(stop.copy(street = it)) },
                 label = { Text("Dirección") },
@@ -225,6 +227,7 @@ private fun StopEditor(
             )
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
+                shape = FieldShape,
                 value = stop.city,
                 onValueChange = { onUpdate(stop.copy(city = it)) },
                 label = { Text("Localidad") },
@@ -234,6 +237,7 @@ private fun StopEditor(
             Spacer(Modifier.height(8.dp))
             Row {
                 OutlinedTextField(
+                    shape = FieldShape,
                     value = stop.postalCode.orEmpty(),
                     onValueChange = { onUpdate(stop.copy(postalCode = it.ifBlank { null })) },
                     label = { Text("Código postal") },
@@ -243,6 +247,7 @@ private fun StopEditor(
                 )
                 Spacer(Modifier.width(8.dp))
                 OutlinedTextField(
+                    shape = FieldShape,
                     value = stop.trackId.orEmpty(),
                     onValueChange = { onUpdate(stop.copy(trackId = it.ifBlank { null })) },
                     label = { Text("Track") },

@@ -36,6 +36,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
+import com.example.melirutas.ui.theme.FieldShape
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -145,6 +146,7 @@ fun CodesScreen(
                             onExpandedChange = { menuDiaAbierto = it }
                         ) {
                             OutlinedTextField(
+                                shape = FieldShape,
                                 value = etiquetaDia(fechaSeleccionada, hoy),
                                 onValueChange = {},
                                 readOnly = true,
@@ -239,6 +241,7 @@ fun CodesScreen(
                             SeccionTitulo("Conteo")
                             Spacer(Modifier.height(10.dp))
                             OutlinedTextField(
+                                shape = FieldShape,
                                 value = paquetesText,
                                 onValueChange = onPaquetesChange,
                                 enabled = puedeEditar,
@@ -249,6 +252,7 @@ fun CodesScreen(
                             )
                             Spacer(Modifier.height(8.dp))
                             OutlinedTextField(
+                                shape = FieldShape,
                                 value = paquetesEntregadosText,
                                 onValueChange = onPaquetesEntregadosChange,
                                 enabled = puedeEditar,
@@ -259,6 +263,7 @@ fun CodesScreen(
                             )
                             Spacer(Modifier.height(8.dp))
                             OutlinedTextField(
+                                shape = FieldShape,
                                 value = paradasText,
                                 onValueChange = onParadasChange,
                                 enabled = puedeEditar,
@@ -269,6 +274,7 @@ fun CodesScreen(
                             )
                             Spacer(Modifier.height(8.dp))
                             OutlinedTextField(
+                                shape = FieldShape,
                                 value = puntosText,
                                 onValueChange = onPuntosChange,
                                 enabled = puedeEditar,
@@ -298,14 +304,14 @@ fun CodesScreen(
                                     enabled = puedeEditar,
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Text(if (resumen.primera == null) "Marcar primero" else "Actualizar primero")
+                                    Text(if (resumen.primera == null) "Hora Primero" else "Actualizar primero")
                                 }
                                 FilledTonalButton(
                                     onClick = onMarcarUltimo,
                                     enabled = puedeEditar && resumen.primera != null,
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Text(if (resumen.ultima == null) "Marcar último" else "Actualizar último")
+                                    Text(if (resumen.ultima == null) "Hora Ultimo" else "Actualizar último")
                                 }
                             }
                             Spacer(Modifier.height(12.dp))
