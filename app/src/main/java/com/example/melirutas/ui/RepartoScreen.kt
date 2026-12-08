@@ -37,6 +37,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import com.example.melirutas.ui.theme.FieldShape
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -314,6 +315,7 @@ private fun BuscadorCard(
             )
             Spacer(Modifier.height(8.dp))
             OutlinedTextField(
+                shape = FieldShape,
                 value = consulta,
                 onValueChange = onConsultaChange,
                 label = { Text("Número de track") },
@@ -494,6 +496,7 @@ private fun ZonaDialog(
         text = {
             Column {
                 OutlinedTextField(
+                    shape = FieldShape,
                     value = nombre,
                     onValueChange = {
                         nombre = it
@@ -511,6 +514,7 @@ private fun ZonaDialog(
                         onExpandedChange = { menuZonaAppAbierto = it }
                     ) {
                         OutlinedTextField(
+                            shape = FieldShape,
                             value = etiquetaZonaApp,
                             onValueChange = {},
                             readOnly = true,
@@ -597,6 +601,7 @@ private fun RangoDialog(
             Column {
                 Row {
                     OutlinedTextField(
+                        shape = FieldShape,
                         value = desde,
                         onValueChange = {
                             desde = it
@@ -610,6 +615,7 @@ private fun RangoDialog(
                     )
                     Spacer(Modifier.width(8.dp))
                     OutlinedTextField(
+                        shape = FieldShape,
                         value = hasta,
                         onValueChange = {
                             hasta = it
@@ -680,6 +686,7 @@ private fun TrackDialog(
         text = {
             Column {
                 OutlinedTextField(
+                    shape = FieldShape,
                     value = track,
                     onValueChange = {
                         track = it

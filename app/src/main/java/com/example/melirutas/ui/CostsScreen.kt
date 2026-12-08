@@ -32,6 +32,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import com.example.melirutas.ui.theme.FieldShape
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -299,6 +300,7 @@ private fun LazyListScope.viajeFormulario(
 
     item {
         OutlinedTextField(
+            shape = FieldShape,
             value = pagoViajeText,
             onValueChange = onPagoViajeChange,
             label = { Text("Me pagan por el viaje") },
@@ -311,6 +313,7 @@ private fun LazyListScope.viajeFormulario(
 
     item {
         OutlinedTextField(
+            shape = FieldShape,
             value = kmInicialText,
             onValueChange = onKmInicialChange,
             label = { Text("Km inicial (odómetro)") },
@@ -322,6 +325,7 @@ private fun LazyListScope.viajeFormulario(
 
     item {
         OutlinedTextField(
+            shape = FieldShape,
             value = kmFinalText,
             onValueChange = onKmFinalChange,
             label = { Text("Km final (odómetro)") },
