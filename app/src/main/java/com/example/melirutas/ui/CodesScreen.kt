@@ -7,6 +7,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +53,7 @@ import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -57,13 +61,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.melirutas.codigos.ResumenRuta
 import com.example.melirutas.codigos.RutaLogic
 import com.example.melirutas.cost.CostCalculator
@@ -524,6 +534,7 @@ private fun CapturaZonaCard(
             }
         }
     }
+    var mostrarZoom by rememberSaveable { mutableStateOf(false) }
 
     val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
@@ -552,10 +563,11 @@ private fun CapturaZonaCard(
             if (bitmap != null) {
                 Image(
                     bitmap = bitmap!!.asImageBitmap(),
-                    contentDescription = "Captura de zonas",
+                    contentDescription = "Captura de zonas (tocar para ampliar)",
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(320.dp),
+                        .height(320.dp)
+                        .clickable { mostrarZoom = true },
                     contentScale = ContentScale.Fit
                 )
             } else {
@@ -582,6 +594,61 @@ private fun CapturaZonaCard(
                         Text("Quitar")
                     }
                 }
+            }
+        }
+    }
+
+    if (mostrarZoom && bitmap != null) {
+        ZoomImagenDialog(bitmap = bitmap!!, onDismiss = { mostrarZoom = false })
+    }
+}
+
+@Composable
+private fun ZoomImagenDialog(
+    bitmap: android.graphics.Bitmap,
+    onDismiss: () -> Unit
+) {
+    var escala by remember { mutableFloatStateOf(1f) }
+    var offset by remember { mutableStateOf(Offset.Zero) }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black)
+                .pointerInput(Unit) {
+                    detectTransformGestures { _, pan, zoom, _ ->
+                        val nuevaEscala = (escala * zoom).coerceIn(1f, 5f)
+                        val nuevoOffset = if (nuevaEscala > 1f) offset + pan else Offset.Zero
+                        escala = nuevaEscala
+                        offset = nuevoOffset
+                    }
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                bitmap = bitmap.asImageBitmap(),
+                contentDescription = "Captura de zonas ampliada",
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer(
+                        scaleX = escala,
+                        scaleY = escala,
+                        translationX = offset.x,
+                        translationY = offset.y
+                    ),
+                contentScale = ContentScale.Fit
+            )
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(8.dp)
+            ) {
+                Text("Cerrar", color = Color.White)
             }
         }
     }
