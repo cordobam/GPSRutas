@@ -89,6 +89,7 @@ fun MeliRutasApp() {
     val puedeEditarResumen by mainViewModel.puedeEditarResumen.collectAsState()
     val mensajeResumen by mainViewModel.mensajeResumen.collectAsState()
     val capturaZonasPath by mainViewModel.capturaZonasPath.collectAsState()
+    val zonas by mainViewModel.zonas.collectAsState()
     val precioPeajeText by mainViewModel.precioPeajeText.collectAsState()
     val tarifaPeajeText by mainViewModel.tarifaPeajeText.collectAsState()
     val nuevaZonaAppText by mainViewModel.nuevaZonaAppText.collectAsState()
@@ -202,6 +203,8 @@ fun MeliRutasApp() {
                         puedeEditar = puedeEditarResumen,
                         mensaje = mensajeResumen,
                         capturaZonasPath = capturaZonasPath,
+                        zonas = zonas,
+                        sugerenciasZonas = zonasApp.map { it.nombre },
                         onSeleccionarDia = mainViewModel::seleccionarDia,
                         onIrAHoy = mainViewModel::irAHoy,
                         onPaquetesChange = mainViewModel::onPaquetesChange,
@@ -215,6 +218,8 @@ fun MeliRutasApp() {
                         onLimpiarHorarios = mainViewModel::limpiarHorarios,
                         onCapturaZonaSeleccionada = mainViewModel::onCapturaZonaSeleccionada,
                         onEliminarCapturaZona = mainViewModel::eliminarCapturaZona,
+                        onAgregarZona = mainViewModel::agregarZona,
+                        onQuitarZona = mainViewModel::quitarZona,
                         onLimpiarMensaje = mainViewModel::limpiarMensajeResumen
                     )
 

@@ -1,6 +1,7 @@
 package com.example.melirutas.codigos
 
 import com.example.melirutas.data.db.ResumenRutaEntity
+import org.json.JSONArray
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -27,7 +28,8 @@ data class ResumenRuta(
     val duracionMillis: Long?,
     val paquetesPorHora: Double?,
     val tasaEntrega: Double?,
-    val capturaZonasPath: String?
+    val capturaZonasPath: String?,
+    val zonas: List<String> = emptyList()
 )
 
 object RutaLogic {
@@ -102,7 +104,8 @@ object RutaLogic {
             duracionMillis = duracion,
             paquetesPorHora = porHora,
             tasaEntrega = tasaEntrega,
-            capturaZonasPath = resumen?.capturaZonasPath
+            capturaZonasPath = resumen?.capturaZonasPath,
+            zonas = parsearZonas(resumen?.zonas)
         )
     }
 
@@ -146,6 +149,22 @@ object RutaLogic {
         val horas = minutos / 60L
         val resto = minutos % 60L
         return if (horas > 0L) "${horas}h ${resto}m" else "${minutos}m"
+    }
+
+    fun parsearZonas(raw: String?): List<String> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return runCatching {
+            val json = JSONArray(raw)
+            (0 until json.length()).mapNotNull { i ->
+                json.optString(i).trim().takeIf { it.isNotEmpty() }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun serializarZonas(zonas: List<String>): String? {
+        val limpias = zonas.map { it.trim() }.filter { it.isNotEmpty() }
+        if (limpias.isEmpty()) return null
+        return JSONArray(limpias).toString()
     }
 
     private fun enteroOpcional(texto: String, nombre: String): Pair<Int?, String?> {

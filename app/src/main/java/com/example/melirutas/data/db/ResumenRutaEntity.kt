@@ -15,5 +15,7 @@ data class ResumenRutaEntity(
     val primerPedidoEn: Long? = null,
     val ultimoPedidoEn: Long? = null,
     /** Ruta interna (relativa a filesDir) de la captura de zonas del día. */
-    val capturaZonasPath: String? = null
+    val capturaZonasPath: String? = null,
+    /** Zonas/barrios del día guardados como JSON array de strings. */
+    val zonas: String? = null
 )
