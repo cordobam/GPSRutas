@@ -9,7 +9,7 @@ import androidx.room.PrimaryKey
  * Los campos numéricos son nullable para poder guardar un viaje a medio cargar
  * (mientras el usuario tipea). El viaje "abierto" es el que tiene [fechaFin] en null;
  * al cerrarlo pasa al historial. [pagadoEn] en null significa que la nafta todavía
- * no se rindió; con fecha, que ya se pagó.
+ * no se rindió; con fecha, que ya se pagó. [cobroMlEn] marca cuándo se cobró el viaje a ML.
  */
 @Entity(tableName = "trips")
 data class TripEntity(
@@ -23,5 +23,6 @@ data class TripEntity(
     val pagadoEn: Long? = null,
     val pagoViaje: Double? = null,
     val peajeMonto: Double? = null,
-    val peajeDireccion: String? = null
+    val peajeDireccion: String? = null,
+    val cobroMlEn: Long? = null
 )

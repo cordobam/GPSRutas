@@ -68,6 +68,31 @@ class MeliRutasDatabaseMigrationTest {
         assertTrue(captura.sentencias.none { it.contains("DELETE FROM", ignoreCase = true) })
     }
 
+    @Test
+    fun migracion_6_7_agregaCobroMlSinTocarDatos() {
+        val captura = CapturaSql()
+        val db = Proxy.newProxyInstance(
+            SupportSQLiteDatabase::class.java.classLoader,
+            arrayOf(SupportSQLiteDatabase::class.java),
+            captura
+        ) as SupportSQLiteDatabase
+
+        val migracion = MeliRutasDatabase.MIGRACION_6_7
+
+        assertEquals(6, migracion.startVersion)
+        assertEquals(7, migracion.endVersion)
+
+        migracion.migrate(db)
+
+        assertEquals(1, captura.sentencias.size)
+        val sql = captura.sentencias.single()
+        assertTrue(sql.contains("ALTER TABLE trips ADD COLUMN cobroMlEn INTEGER"))
+        assertFalse(sql.contains("DROP", ignoreCase = true))
+        assertFalse(sql.contains("DELETE", ignoreCase = true))
+        assertFalse(sql.contains("resumen_ruta", ignoreCase = true))
+        assertFalse(sql.contains("delivery_codes", ignoreCase = true))
+    }
+
     private class CapturaSql : InvocationHandler {
         val sentencias = mutableListOf<String>()
 

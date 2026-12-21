@@ -34,6 +34,13 @@ class TripRepository(private val dao: TripDao) {
         dao.actualizarPago(viajes.map { it.id }, cuando)
     }
 
+    /** Marca los viajes como cobrados por ML (con la fecha de hoy) o los vuelve a pendientes. */
+    suspend fun marcarCobroMl(viajes: List<TripEntity>, cobrado: Boolean) {
+        if (viajes.isEmpty()) return
+        val cuando = if (cobrado) System.currentTimeMillis() else null
+        dao.actualizarCobroMl(viajes.map { it.id }, cuando)
+    }
+
     /**
      * Crea o actualiza el viaje abierto con lo que el usuario cargó. Si todavía no
      * hay un viaje abierto, no crea uno hasta que haya km, pago o peaje (así no se

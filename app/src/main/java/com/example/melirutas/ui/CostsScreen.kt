@@ -103,7 +103,8 @@ fun CostsScreen(
     onSemanaSiguiente: () -> Unit,
     onSemanaActual: () -> Unit,
     onToggleViaje: (Long) -> Unit,
-    onMarcarPagados: (Boolean) -> Unit
+    onMarcarPagados: (Boolean) -> Unit,
+    onMarcarCobroMl: (Boolean) -> Unit
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     var notice by remember { mutableStateOf<String?>(null) }
@@ -192,7 +193,8 @@ fun CostsScreen(
                     onSemanaSiguiente = onSemanaSiguiente,
                     onSemanaActual = onSemanaActual,
                     onToggleViaje = onToggleViaje,
-                    onMarcarPagados = onMarcarPagados
+                    onMarcarPagados = onMarcarPagados,
+                    onMarcarCobroMl = onMarcarCobroMl
                 )
             }
         }
@@ -408,7 +410,8 @@ private fun LazyListScope.consolidado(
     onSemanaSiguiente: () -> Unit,
     onSemanaActual: () -> Unit,
     onToggleViaje: (Long) -> Unit,
-    onMarcarPagados: (Boolean) -> Unit
+    onMarcarPagados: (Boolean) -> Unit,
+    onMarcarCobroMl: (Boolean) -> Unit
 ) {
     val seleccionados = viajesSemana.filter { it.id in viajesSeleccionados }
     val marcados = seleccionados.size
@@ -528,25 +531,58 @@ private fun LazyListScope.consolidado(
 
     if (viajesSemana.isNotEmpty()) {
         item {
-            val hayPendientes = seleccionados.any { it.pagadoEn == null }
-            val hayPagados = seleccionados.any { it.pagadoEn != null }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                FilledTonalButton(
-                    onClick = { onMarcarPagados(true) },
-                    enabled = hayPendientes,
-                    modifier = Modifier.weight(1f)
+            val hayNaftaPendiente = seleccionados.any { it.pagadoEn == null }
+            val hayNaftaSaldada = seleccionados.any { it.pagadoEn != null }
+            val hayMlPendiente = seleccionados.any { it.cobroMlEn == null }
+            val hayMlCobrado = seleccionados.any { it.cobroMlEn != null }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Nafta",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text("Marcar pagados")
+                    FilledTonalButton(
+                        onClick = { onMarcarPagados(true) },
+                        enabled = hayNaftaPendiente,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Nafta saldada")
+                    }
+                    OutlinedButton(
+                        onClick = { onMarcarPagados(false) },
+                        enabled = hayNaftaSaldada,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("Nafta pendiente")
+                    }
                 }
-                OutlinedButton(
-                    onClick = { onMarcarPagados(false) },
-                    enabled = hayPagados,
-                    modifier = Modifier.weight(1f)
+                Text(
+                    text = "Mercado Libre",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text("Marcar pendientes")
+                    FilledTonalButton(
+                        onClick = { onMarcarCobroMl(true) },
+                        enabled = hayMlPendiente,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("ML cobrado")
+                    }
+                    OutlinedButton(
+                        onClick = { onMarcarCobroMl(false) },
+                        enabled = hayMlCobrado,
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Text("ML pendiente")
+                    }
                 }
             }
         }
@@ -752,7 +788,19 @@ private fun TripHistoryCard(trip: TripEntity, onDelete: () -> Unit) {
                     )
                     if (trip.pagadoEn != null) {
                         Spacer(Modifier.size(8.dp))
-                        EtiquetaPagado()
+                        EtiquetaEstado(
+                            texto = "Nafta saldada",
+                            container = MaterialTheme.colorScheme.tertiaryContainer,
+                            content = MaterialTheme.colorScheme.onTertiaryContainer
+                        )
+                    }
+                    if (trip.cobroMlEn != null) {
+                        Spacer(Modifier.size(8.dp))
+                        EtiquetaEstado(
+                            texto = "ML cobrado",
+                            container = MaterialTheme.colorScheme.secondaryContainer,
+                            content = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
                     }
                 }
                 Spacer(Modifier.height(6.dp))
@@ -833,7 +881,19 @@ private fun ConsolidadoTripCard(trip: TripEntity, marcado: Boolean, onToggle: ()
                     )
                     if (trip.pagadoEn != null) {
                         Spacer(Modifier.size(8.dp))
-                        EtiquetaPagado()
+                        EtiquetaEstado(
+                            texto = "Nafta saldada",
+                            container = MaterialTheme.colorScheme.tertiaryContainer,
+                            content = MaterialTheme.colorScheme.onTertiaryContainer
+                        )
+                    }
+                    if (trip.cobroMlEn != null) {
+                        Spacer(Modifier.size(8.dp))
+                        EtiquetaEstado(
+                            texto = "ML cobrado",
+                            container = MaterialTheme.colorScheme.secondaryContainer,
+                            content = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
                     }
                 }
                 Spacer(Modifier.height(6.dp))
@@ -879,18 +939,21 @@ private fun ConsolidadoTripCard(trip: TripEntity, marcado: Boolean, onToggle: ()
     }
 }
 
-/** Leyenda que indica que la nafta de ese viaje ya se pagó. */
 @Composable
-private fun EtiquetaPagado() {
+private fun EtiquetaEstado(
+    texto: String,
+    container: androidx.compose.ui.graphics.Color,
+    content: androidx.compose.ui.graphics.Color
+) {
     Surface(
-        color = MaterialTheme.colorScheme.tertiaryContainer,
+        color = container,
         shape = RoundedCornerShape(50)
     ) {
         Text(
-            text = "Pagado",
+            text = texto,
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onTertiaryContainer,
+            color = content,
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
         )
     }
