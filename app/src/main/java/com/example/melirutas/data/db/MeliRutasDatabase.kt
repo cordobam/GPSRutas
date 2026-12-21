@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [TripEntity::class, DeliveryCodeEntity::class, ResumenRutaEntity::class],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 abstract class MeliRutasDatabase : RoomDatabase() {
@@ -83,6 +83,13 @@ abstract class MeliRutasDatabase : RoomDatabase() {
             }
         }
 
+        /** Marca cuándo se cobró a ML el viaje, independiente de la nafta saldada. */
+        internal val MIGRACION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE trips ADD COLUMN cobroMlEn INTEGER")
+            }
+        }
+
         fun getInstance(context: Context): MeliRutasDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
@@ -95,7 +102,8 @@ abstract class MeliRutasDatabase : RoomDatabase() {
                         MIGRACION_2_3,
                         MIGRACION_3_4,
                         MIGRACION_4_5,
-                        MIGRACION_5_6
+                        MIGRACION_5_6,
+                        MIGRACION_6_7
                     )
                     .build()
                     .also { instance = it }

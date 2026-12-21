@@ -121,7 +121,7 @@ private data class KpiDato(
 @Composable
 private fun ActividadSection(stats: PerfilEstadisticas) {
     val kpis = listOf(
-        KpiDato("Viajes cerrados", stats.viajes, stats.pagados),
+        KpiDato("Viajes cerrados", stats.viajes, stats.estadoPagos),
         KpiDato("Km totales", stats.kmTotales),
         KpiDato("Cobrado", stats.cobrado, "Neto ${stats.neto}"),
         KpiDato("Mejor viaje", stats.mejorViaje)

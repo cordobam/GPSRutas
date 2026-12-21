@@ -56,7 +56,7 @@ data class PerfilEstadisticas(
     val neto: String,
     val netoPromedio: String,
     val mejorViaje: String,
-    val pagados: String,
+    val estadoPagos: String,
     val paquetes: String,
     val paquetesEntregados: String,
     val paquetesTotales: String,
@@ -322,7 +322,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val mejor = conPago
             .mapNotNull { viaje -> netoDe(viaje)?.let { viaje to it } }
             .maxByOrNull { it.second }
-        val pagados = viajes.count { it.pagadoEn != null }
+        val naftaSaldados = viajes.count { it.pagadoEn != null }
+        val mlCobrados = viajes.count { it.cobroMlEn != null }
         val resumenesDelDia = resumenes.map { it to RutaLogic.resumen(it) }
         val duraciones = resumenesDelDia.mapNotNull { it.second.duracionMillis }
         val porHora = resumenesDelDia.mapNotNull { it.second.paquetesPorHora }
@@ -353,7 +354,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     .format(java.util.Date(viaje.fechaInicio))
                 "$fecha · ${CostCalculator.formatCurrency(monto, 0)}"
             } ?: SIN_DATO,
-            pagados = "$pagados pagados · ${viajes.size - pagados} pendientes",
+            estadoPagos = "$naftaSaldados nafta sald. · $mlCobrados ML cobr.",
             paquetes = totalEntregados.toString(),
             paquetesEntregados = totalEntregados.toString(),
             paquetesTotales = totalPaquetes.toString(),
@@ -550,7 +551,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Marca como pagados (o pendientes) los viajes seleccionados de la semana visible. */
+    /** Marca como saldada/pendiente la nafta de los viajes seleccionados de la semana visible. */
     fun marcarSeleccionadosPagados(pagado: Boolean) {
         val seleccionados = _viajesSeleccionados.value
         val aMarcar = todosCerrados.value.filter { viaje ->
@@ -560,6 +561,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         if (aMarcar.isEmpty()) return
         viewModelScope.launch { repository.marcarPagado(aMarcar, pagado) }
+    }
+
+    /** Marca como cobrado/pendiente el pago de ML de los viajes seleccionados de la semana visible. */
+    fun marcarSeleccionadosCobroMl(cobrado: Boolean) {
+        val seleccionados = _viajesSeleccionados.value
+        val aMarcar = todosCerrados.value.filter { viaje ->
+            viaje.id in seleccionados &&
+                Semana.contiene(_semanaInicio.value, viaje.fechaInicio) &&
+                (viaje.cobroMlEn != null) != cobrado
+        }
+        if (aMarcar.isEmpty()) return
+        viewModelScope.launch { repository.marcarCobroMl(aMarcar, cobrado) }
     }
 
     /** Cierra el viaje actual (si tiene datos) y deja el formulario listo para otro. */
@@ -868,7 +881,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             neto = CostCalculator.formatCurrency(0.0, 0),
             netoPromedio = SIN_DATO,
             mejorViaje = SIN_DATO,
-            pagados = "0 pagados · 0 pendientes",
+            estadoPagos = "0 nafta sald. · 0 ML cobr.",
             paquetes = "0",
             paquetesEntregados = "0",
             paquetesTotales = "0",

@@ -187,7 +187,8 @@ fun MeliRutasApp() {
                         onSemanaSiguiente = mainViewModel::semanaSiguiente,
                         onSemanaActual = mainViewModel::irASemanaActual,
                         onToggleViaje = mainViewModel::toggleViaje,
-                        onMarcarPagados = mainViewModel::marcarSeleccionadosPagados
+                        onMarcarPagados = mainViewModel::marcarSeleccionadosPagados,
+                        onMarcarCobroMl = mainViewModel::marcarSeleccionadosCobroMl
                     )
 
                     AppTab.RESUMEN -> CodesScreen(

@@ -28,6 +28,10 @@ interface TripDao {
     @Query("UPDATE trips SET pagadoEn = :cuando WHERE id IN (:ids)")
     suspend fun actualizarPago(ids: List<Long>, cuando: Long?)
 
+    /** Marca (o desmarca, con null) el cobro a ML de varios viajes a la vez. */
+    @Query("UPDATE trips SET cobroMlEn = :cuando WHERE id IN (:ids)")
+    suspend fun actualizarCobroMl(ids: List<Long>, cuando: Long?)
+
     @Delete
     suspend fun eliminar(trip: TripEntity)
 }
