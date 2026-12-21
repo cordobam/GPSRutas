@@ -1,5 +1,6 @@
 package com.example.melirutas.data
 
+import com.example.melirutas.codigos.RutaLogic
 import com.example.melirutas.data.db.ResumenRutaDao
 import com.example.melirutas.data.db.ResumenRutaEntity
 import kotlinx.coroutines.flow.Flow
@@ -20,7 +21,8 @@ class ResumenRutaRepository(private val dao: ResumenRutaDao) {
         puntos: Int?,
         primerPedidoEn: Long?,
         ultimoPedidoEn: Long?,
-        capturaZonasPath: String?
+        capturaZonasPath: String?,
+        zonas: List<String>
     ) {
         dao.guardar(
             ResumenRutaEntity(
@@ -31,7 +33,8 @@ class ResumenRutaRepository(private val dao: ResumenRutaDao) {
                 puntos = puntos,
                 primerPedidoEn = primerPedidoEn,
                 ultimoPedidoEn = ultimoPedidoEn,
-                capturaZonasPath = capturaZonasPath
+                capturaZonasPath = capturaZonasPath,
+                zonas = RutaLogic.serializarZonas(zonas)
             )
         )
     }

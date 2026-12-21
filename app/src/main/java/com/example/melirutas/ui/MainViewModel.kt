@@ -213,6 +213,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _capturaZonasPath = MutableStateFlow<String?>(null)
     val capturaZonasPath: StateFlow<String?> = _capturaZonasPath.asStateFlow()
 
+    private val _zonas = MutableStateFlow<List<String>>(emptyList())
+    val zonas: StateFlow<List<String>> = _zonas.asStateFlow()
+
     val puedeEditarResumen: StateFlow<Boolean> = combine(
         _fechaResumenSeleccionada,
         diaEditableResumen
@@ -716,6 +719,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         programarGuardadoResumen(0L)
     }
 
+    fun agregarZona(nombre: String) {
+        if (!puedeEditarResumen.value) return mensajeSoloLectura()
+        val zona = nombre.trim()
+        if (zona.isEmpty()) return
+        if (_zonas.value.any { it.equals(zona, ignoreCase = true) }) return
+        _zonas.value = _zonas.value + zona
+        programarGuardadoResumen(0L)
+    }
+
+    fun quitarZona(nombre: String) {
+        if (!puedeEditarResumen.value) return mensajeSoloLectura()
+        _zonas.value = _zonas.value.filterNot { it.equals(nombre, ignoreCase = true) }
+        programarGuardadoResumen(0L)
+    }
+
     fun limpiarMensajeResumen() {
         _mensajeResumen.value = null
     }
@@ -730,16 +748,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 val anterior = _capturaZonasPath.value
                 _capturaZonasPath.value = path
                 if (anterior != null && anterior != path) borrarCapturaZona(anterior)
-                resumenRepository.guardar(
-                    fecha = fecha,
-                    paquetes = numeroOpcional(_paquetesText.value),
-                    paquetesEntregados = numeroOpcional(_paquetesEntregadosText.value),
-                    paradas = numeroOpcional(_paradasText.value),
-                    puntos = numeroOpcional(_puntosText.value),
-                    primerPedidoEn = _primerPedidoEn.value,
-                    ultimoPedidoEn = _ultimoPedidoEn.value,
-                    capturaZonasPath = path
-                )
+                guardarResumenActual(path)
             }.onFailure {
                 _mensajeResumen.value = "No se pudo guardar la captura."
             }
@@ -748,21 +757,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun eliminarCapturaZona() {
         if (!puedeEditarResumen.value) return mensajeSoloLectura()
-        val fecha = _fechaResumenSeleccionada.value
         val anterior = _capturaZonasPath.value
         viewModelScope.launch {
             anterior?.let { borrarCapturaZona(it) }
             _capturaZonasPath.value = null
-            resumenRepository.guardar(
-                fecha = fecha,
-                paquetes = numeroOpcional(_paquetesText.value),
-                paquetesEntregados = numeroOpcional(_paquetesEntregadosText.value),
-                paradas = numeroOpcional(_paradasText.value),
-                puntos = numeroOpcional(_puntosText.value),
-                primerPedidoEn = _primerPedidoEn.value,
-                ultimoPedidoEn = _ultimoPedidoEn.value,
-                capturaZonasPath = null
-            )
+            guardarResumenActual(null)
         }
     }
 
@@ -798,6 +797,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _primerPedidoEn.value = guardado?.primerPedidoEn
             _ultimoPedidoEn.value = guardado?.ultimoPedidoEn
             _capturaZonasPath.value = guardado?.capturaZonasPath
+            _zonas.value = RutaLogic.parsearZonas(guardado?.zonas)
         }
     }
 
@@ -817,17 +817,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         guardadoResumenJob?.cancel()
         guardadoResumenJob = viewModelScope.launch {
             delay(retardo)
-            resumenRepository.guardar(
-                fecha = _fechaResumenSeleccionada.value,
-                paquetes = numeroOpcional(_paquetesText.value),
-                paquetesEntregados = numeroOpcional(_paquetesEntregadosText.value),
-                paradas = numeroOpcional(_paradasText.value),
-                puntos = numeroOpcional(_puntosText.value),
-                primerPedidoEn = _primerPedidoEn.value,
-                ultimoPedidoEn = _ultimoPedidoEn.value,
-                capturaZonasPath = _capturaZonasPath.value
-            )
+            guardarResumenActual()
         }
+    }
+
+    private suspend fun guardarResumenActual(capturaZonasPath: String? = _capturaZonasPath.value) {
+        resumenRepository.guardar(
+            fecha = _fechaResumenSeleccionada.value,
+            paquetes = numeroOpcional(_paquetesText.value),
+            paquetesEntregados = numeroOpcional(_paquetesEntregadosText.value),
+            paradas = numeroOpcional(_paradasText.value),
+            puntos = numeroOpcional(_puntosText.value),
+            primerPedidoEn = _primerPedidoEn.value,
+            ultimoPedidoEn = _ultimoPedidoEn.value,
+            capturaZonasPath = capturaZonasPath,
+            zonas = _zonas.value
+        )
     }
 
     private fun mensajeSoloLectura() {

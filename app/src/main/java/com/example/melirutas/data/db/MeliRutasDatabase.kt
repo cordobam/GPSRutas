@@ -9,7 +9,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [TripEntity::class, DeliveryCodeEntity::class, ResumenRutaEntity::class],
-    version = 7,
+    version = 8,
     exportSchema = false
 )
 abstract class MeliRutasDatabase : RoomDatabase() {
@@ -90,6 +90,13 @@ abstract class MeliRutasDatabase : RoomDatabase() {
             }
         }
 
+        /** Agrega las zonas/barrios del día al resumen de ruta. */
+        internal val MIGRACION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE resumen_ruta ADD COLUMN zonas TEXT")
+            }
+        }
+
         fun getInstance(context: Context): MeliRutasDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
@@ -103,7 +110,8 @@ abstract class MeliRutasDatabase : RoomDatabase() {
                         MIGRACION_3_4,
                         MIGRACION_4_5,
                         MIGRACION_5_6,
-                        MIGRACION_6_7
+                        MIGRACION_6_7,
+                        MIGRACION_7_8
                     )
                     .build()
                     .also { instance = it }

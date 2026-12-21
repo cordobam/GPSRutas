@@ -20,11 +20,17 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -34,8 +40,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
@@ -98,6 +106,8 @@ fun CodesScreen(
     puedeEditar: Boolean,
     mensaje: String?,
     capturaZonasPath: String?,
+    zonas: List<String>,
+    sugerenciasZonas: List<String>,
     onSeleccionarDia: (String) -> Unit,
     onIrAHoy: () -> Unit,
     onPaquetesChange: (String) -> Unit,
@@ -111,6 +121,8 @@ fun CodesScreen(
     onLimpiarHorarios: () -> Unit,
     onCapturaZonaSeleccionada: (Uri) -> Unit,
     onEliminarCapturaZona: () -> Unit,
+    onAgregarZona: (String) -> Unit,
+    onQuitarZona: (String) -> Unit,
     onLimpiarMensaje: () -> Unit
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -422,6 +434,15 @@ fun CodesScreen(
                 }
             } else {
                 item {
+                    ZonasCard(
+                        zonas = zonas,
+                        sugerenciasZonas = sugerenciasZonas,
+                        puedeEditar = puedeEditar,
+                        onAgregarZona = onAgregarZona,
+                        onQuitarZona = onQuitarZona
+                    )
+                }
+                item {
                     CapturaZonaCard(
                         capturaZonasPath = capturaZonasPath,
                         puedeEditar = puedeEditar,
@@ -515,6 +536,111 @@ private fun Metrica(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
+    }
+}
+
+@Composable
+private fun ZonasCard(
+    zonas: List<String>,
+    sugerenciasZonas: List<String>,
+    puedeEditar: Boolean,
+    onAgregarZona: (String) -> Unit,
+    onQuitarZona: (String) -> Unit
+) {
+    var nuevaZona by rememberSaveable { mutableStateOf("") }
+    val consulta = nuevaZona.trim()
+    val sugerencias = if (consulta.isEmpty()) {
+        sugerenciasZonas.filter { sugerida -> zonas.none { it.equals(sugerida, ignoreCase = true) } }.take(6)
+    } else {
+        sugerenciasZonas.filter { sugerida ->
+            sugerida.contains(consulta, ignoreCase = true) && zonas.none { it.equals(sugerida, ignoreCase = true) }
+        }.take(6)
+    }
+
+    fun agregar(nombre: String) {
+        val limpio = nombre.trim()
+        if (limpio.isEmpty()) return
+        onAgregarZona(limpio)
+        nuevaZona = ""
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Column(Modifier.padding(16.dp)) {
+            SeccionTitulo("Zonas / barrios")
+            Spacer(Modifier.height(10.dp))
+            if (zonas.isEmpty()) {
+                Text(
+                    text = "Sin zonas cargadas para este día",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(zonas, key = { it.lowercase() }) { zona ->
+                        InputChip(
+                            selected = false,
+                            onClick = { if (puedeEditar) onQuitarZona(zona) },
+                            label = { Text(zona) },
+                            enabled = puedeEditar,
+                            trailingIcon = if (puedeEditar) {
+                                {
+                                    Icon(
+                                        imageVector = Icons.Filled.Close,
+                                        contentDescription = "Quitar $zona",
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            } else null
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    shape = FieldShape,
+                    value = nuevaZona,
+                    onValueChange = { nuevaZona = it },
+                    enabled = puedeEditar,
+                    label = { Text("Agregar barrio/zona") },
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions.Default,
+                    keyboardActions = KeyboardActions(onDone = { agregar(nuevaZona) }),
+                    modifier = Modifier.weight(1f)
+                )
+                FilledTonalIconButton(
+                    onClick = { agregar(nuevaZona) },
+                    enabled = puedeEditar && nuevaZona.trim().isNotEmpty()
+                ) {
+                    Icon(Icons.Filled.Add, contentDescription = "Agregar zona")
+                }
+            }
+            if (puedeEditar && sugerencias.isNotEmpty()) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "Sugerencias",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(6.dp))
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(sugerencias, key = { "sug_${it.lowercase()}" }) { sugerida ->
+                        androidx.compose.material3.AssistChip(
+                            onClick = { agregar(sugerida) },
+                            label = { Text(sugerida) }
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
