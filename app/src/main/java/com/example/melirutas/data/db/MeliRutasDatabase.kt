@@ -8,8 +8,13 @@ import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
-    entities = [TripEntity::class, DeliveryCodeEntity::class, ResumenRutaEntity::class],
-    version = 8,
+    entities = [
+        TripEntity::class,
+        DeliveryCodeEntity::class,
+        ResumenRutaEntity::class,
+        FuelLoadEntity::class
+    ],
+    version = 9,
     exportSchema = false
 )
 abstract class MeliRutasDatabase : RoomDatabase() {
@@ -17,6 +22,8 @@ abstract class MeliRutasDatabase : RoomDatabase() {
     abstract fun tripDao(): TripDao
 
     abstract fun resumenRutaDao(): ResumenRutaDao
+
+    abstract fun fuelLoadDao(): FuelLoadDao
 
     companion object {
         @Volatile
@@ -97,6 +104,20 @@ abstract class MeliRutasDatabase : RoomDatabase() {
             }
         }
 
+        /** Agrega el historial de cargas de nafta. */
+        internal val MIGRACION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `fuel_loads` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`fechaCarga` INTEGER NOT NULL, " +
+                        "`monto` REAL NOT NULL, " +
+                        "`precioPorLitro` REAL NOT NULL, " +
+                        "`litros` REAL NOT NULL)"
+                )
+            }
+        }
+
         fun getInstance(context: Context): MeliRutasDatabase =
             instance ?: synchronized(this) {
                 instance ?: Room.databaseBuilder(
@@ -111,7 +132,8 @@ abstract class MeliRutasDatabase : RoomDatabase() {
                         MIGRACION_4_5,
                         MIGRACION_5_6,
                         MIGRACION_6_7,
-                        MIGRACION_7_8
+                        MIGRACION_7_8,
+                        MIGRACION_8_9
                     )
                     .build()
                     .also { instance = it }

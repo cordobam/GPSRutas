@@ -118,6 +118,37 @@ class MeliRutasDatabaseMigrationTest {
         assertFalse(sql.contains("delivery_codes", ignoreCase = true))
     }
 
+    @Test
+    fun migracion_8_9_creaFuelLoadsSinBorrarDatos() {
+        val captura = CapturaSql()
+        val db = Proxy.newProxyInstance(
+            SupportSQLiteDatabase::class.java.classLoader,
+            arrayOf(SupportSQLiteDatabase::class.java),
+            captura
+        ) as SupportSQLiteDatabase
+
+        val migracion = MeliRutasDatabase.MIGRACION_8_9
+
+        assertEquals(8, migracion.startVersion)
+        assertEquals(9, migracion.endVersion)
+
+        migracion.migrate(db)
+
+        assertEquals(1, captura.sentencias.size)
+        val sql = captura.sentencias.single()
+        assertTrue(sql.contains("CREATE TABLE IF NOT EXISTS `fuel_loads`"))
+        assertTrue(sql.contains("`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL"))
+        assertTrue(sql.contains("`fechaCarga` INTEGER NOT NULL"))
+        assertTrue(sql.contains("`monto` REAL NOT NULL"))
+        assertTrue(sql.contains("`precioPorLitro` REAL NOT NULL"))
+        assertTrue(sql.contains("`litros` REAL NOT NULL"))
+        assertFalse(sql.contains("DROP", ignoreCase = true))
+        assertFalse(sql.contains("DELETE", ignoreCase = true))
+        assertFalse(sql.contains("ALTER", ignoreCase = true))
+        assertFalse(sql.contains("trips", ignoreCase = true))
+        assertFalse(sql.contains("resumen_ruta", ignoreCase = true))
+    }
+
     private class CapturaSql : InvocationHandler {
         val sentencias = mutableListOf<String>()
 

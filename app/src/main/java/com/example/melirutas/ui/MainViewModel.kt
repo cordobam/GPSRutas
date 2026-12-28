@@ -11,10 +11,12 @@ import com.example.melirutas.cost.Mes
 import com.example.melirutas.cost.PeajeDireccion
 import com.example.melirutas.cost.Semana
 import com.example.melirutas.data.AppPreferences
+import com.example.melirutas.data.FuelLoadRepository
 import com.example.melirutas.data.RepartoPreferences
 import com.example.melirutas.data.ResumenRutaRepository
 import com.example.melirutas.data.TripRepository
 import com.example.melirutas.data.ZonasAppPreferences
+import com.example.melirutas.data.db.FuelLoadEntity
 import com.example.melirutas.data.db.MeliRutasDatabase
 import com.example.melirutas.data.db.ResumenRutaEntity
 import com.example.melirutas.data.db.TripEntity
@@ -37,7 +39,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 
 /** Pestañas de la barra inferior. */
-enum class AppTab { LOTE, REPARTO, COSTOS, RESUMEN, CONFIG, PERFIL }
+enum class AppTab { LOTE, REPARTO, COSTOS, RESUMEN, CONFIG, PERFIL, CARGA_NAFTA }
 
 /** Secciones de la pestaña Costos. */
 enum class CostosModo { VIAJE, CONSOLIDADO }
@@ -72,6 +74,12 @@ data class PerfilEstadisticas(
     val mejorDiaRendimiento: String
 )
 
+data class CargaNaftaResumen(
+    val cantidad: String,
+    val totalMonto: String,
+    val totalLitros: String
+)
+
 private fun kmDe(viaje: TripEntity): Double? =
     CostCalculator.recorrido(viaje.kmInicial, viaje.kmFinal)
 
@@ -98,6 +106,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val database = MeliRutasDatabase.getInstance(application)
     private val repository = TripRepository(database.tripDao())
     private val resumenRepository = ResumenRutaRepository(database.resumenRutaDao())
+    private val fuelLoadRepository = FuelLoadRepository(database.fuelLoadDao())
 
     private val _selectedTab = MutableStateFlow(AppTab.LOTE)
     val selectedTab: StateFlow<AppTab> = _selectedTab.asStateFlow()
@@ -399,6 +408,38 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _viajesSeleccionados = MutableStateFlow<Set<Long>>(emptySet())
     val viajesSeleccionados: StateFlow<Set<Long>> = _viajesSeleccionados.asStateFlow()
 
+    private val _mesCargaInicio = MutableStateFlow(Mes.inicioDe(System.currentTimeMillis()))
+    val mesCargaInicio: StateFlow<Long> = _mesCargaInicio.asStateFlow()
+
+    private val _fechaCargaNafta = MutableStateFlow(System.currentTimeMillis())
+    val fechaCargaNafta: StateFlow<Long> = _fechaCargaNafta.asStateFlow()
+
+    private val _montoCargaText = MutableStateFlow("")
+    val montoCargaText: StateFlow<String> = _montoCargaText.asStateFlow()
+
+    val cargasNaftaMes: StateFlow<List<FuelLoadEntity>> = combine(
+        fuelLoadRepository.observarTodas(),
+        _mesCargaInicio
+    ) { cargas, mesInicio ->
+        cargas.filter { Mes.contiene(mesInicio, it.fechaCarga) }
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val cargaNaftaResumen: StateFlow<CargaNaftaResumen> = cargasNaftaMes
+        .map { cargas ->
+            val totalMonto = cargas.sumOf { it.monto }
+            val totalLitros = cargas.sumOf { it.litros }
+            CargaNaftaResumen(
+                cantidad = cargas.size.toString(),
+                totalMonto = CostCalculator.formatCurrency(totalMonto, 0),
+                totalLitros = "${CostCalculator.formatNumber(totalLitros, 2)} l"
+            )
+        }
+        .stateIn(
+            viewModelScope,
+            SharingStarted.Eagerly,
+            CargaNaftaResumen("0", CostCalculator.formatCurrency(0.0, 0), "0 l")
+        )
+
     private var guardadoJob: Job? = null
     private var guardadoResumenJob: Job? = null
 
@@ -451,6 +492,50 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun irAPerfilMesActual() {
         _perfilMesInicio.value = Mes.inicioDe(System.currentTimeMillis())
+    }
+
+    fun cargaMesAnterior() {
+        _mesCargaInicio.value = Mes.sumarMeses(_mesCargaInicio.value, -1)
+    }
+
+    fun cargaMesSiguiente() {
+        val siguiente = Mes.sumarMeses(_mesCargaInicio.value, 1)
+        if (siguiente <= Mes.inicioDe(System.currentTimeMillis())) {
+            _mesCargaInicio.value = siguiente
+        }
+    }
+
+    fun irACargaMesActual() {
+        _mesCargaInicio.value = Mes.inicioDe(System.currentTimeMillis())
+    }
+
+    fun onFechaCargaNaftaChange(millis: Long) {
+        _fechaCargaNafta.value = millis
+    }
+
+    fun onMontoCargaChange(value: String) {
+        _montoCargaText.value = value
+    }
+
+    fun guardarCargaNafta(): String? {
+        val monto = CostCalculator.parseDecimal(_montoCargaText.value)
+        if (monto == null || monto <= 0.0) return "Ingresá un monto válido."
+        val precioPorLitro = prefs.pricePerLiter.value
+        if (precioPorLitro <= 0.0) return "Configurá el precio de la nafta antes de cargar."
+        viewModelScope.launch {
+            fuelLoadRepository.guardar(
+                fechaCarga = _fechaCargaNafta.value,
+                monto = monto,
+                precioPorLitro = precioPorLitro
+            )
+        }
+        _montoCargaText.value = ""
+        _fechaCargaNafta.value = System.currentTimeMillis()
+        return null
+    }
+
+    fun eliminarCargaNafta(carga: FuelLoadEntity) {
+        viewModelScope.launch { fuelLoadRepository.eliminar(carga) }
     }
 
     fun onKmInicialChange(value: String) {
