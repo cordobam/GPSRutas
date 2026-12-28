@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.LocalGasStation
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
@@ -45,6 +46,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider
+import com.example.melirutas.cost.CostCalculator
 import com.example.melirutas.cost.Mes
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -97,6 +99,11 @@ fun MeliRutasApp() {
     val perfilModo by mainViewModel.perfilModo.collectAsState()
     val perfilEstadisticas by mainViewModel.perfilEstadisticas.collectAsState()
     val perfilMesInicio by mainViewModel.perfilMesInicio.collectAsState()
+    val mesCargaInicio by mainViewModel.mesCargaInicio.collectAsState()
+    val fechaCargaNafta by mainViewModel.fechaCargaNafta.collectAsState()
+    val montoCargaText by mainViewModel.montoCargaText.collectAsState()
+    val cargasNaftaMes by mainViewModel.cargasNaftaMes.collectAsState()
+    val cargaNaftaResumen by mainViewModel.cargaNaftaResumen.collectAsState()
 
     val hideBar = tab == AppTab.LOTE &&
         (state is BatchViewModel.BatchState.Capture || state is BatchViewModel.BatchState.Processing)
@@ -251,6 +258,24 @@ fun MeliRutasApp() {
                         onMesSiguiente = mainViewModel::perfilMesSiguiente,
                         onMesActual = mainViewModel::irAPerfilMesActual
                     )
+
+                    AppTab.CARGA_NAFTA -> FuelLoadScreen(
+                        mesEtiqueta = Mes.etiqueta(mesCargaInicio),
+                        esMesActual = Mes.esActual(mesCargaInicio),
+                        precioNaftaActualText = precioNaftaActualText,
+                        precioNaftaActual = CostCalculator.parseDecimal(precioText) ?: 0.0,
+                        fechaCarga = fechaCargaNafta,
+                        montoCargaText = montoCargaText,
+                        resumen = cargaNaftaResumen,
+                        cargas = cargasNaftaMes,
+                        onMesAnterior = mainViewModel::cargaMesAnterior,
+                        onMesSiguiente = mainViewModel::cargaMesSiguiente,
+                        onMesActual = mainViewModel::irACargaMesActual,
+                        onFechaChange = mainViewModel::onFechaCargaNaftaChange,
+                        onMontoChange = mainViewModel::onMontoCargaChange,
+                        onGuardar = mainViewModel::guardarCargaNafta,
+                        onEliminar = mainViewModel::eliminarCargaNafta
+                    )
                 }
             }
         }
@@ -267,6 +292,10 @@ fun MeliRutasApp() {
                 onPerfil = {
                     menuAbierto = false
                     mainViewModel.selectTab(AppTab.PERFIL)
+                },
+                onCargaNafta = {
+                    menuAbierto = false
+                    mainViewModel.selectTab(AppTab.CARGA_NAFTA)
                 },
                 onConfiguracion = {
                     menuAbierto = false
@@ -292,6 +321,7 @@ private fun tituloPantalla(
     AppTab.RESUMEN -> "Resumen de ruta"
     AppTab.CONFIG -> "Configuración"
     AppTab.PERFIL -> "Perfil"
+    AppTab.CARGA_NAFTA -> "Cargas de nafta"
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -299,6 +329,7 @@ private fun tituloPantalla(
 private fun MenuLateral(
     tab: AppTab,
     onPerfil: () -> Unit,
+    onCargaNafta: () -> Unit,
     onConfiguracion: () -> Unit,
     onCerrar: () -> Unit,
     modifier: Modifier = Modifier
@@ -333,6 +364,18 @@ private fun MenuLateral(
             icon = {
                 Icon(
                     imageVector = Icons.Filled.Person,
+                    contentDescription = null
+                )
+            }
+        )
+        Spacer(Modifier.height(4.dp))
+        NavigationDrawerItem(
+            label = { Text("Cargas de nafta") },
+            selected = tab == AppTab.CARGA_NAFTA,
+            onClick = onCargaNafta,
+            icon = {
+                Icon(
+                    imageVector = Icons.Filled.LocalGasStation,
                     contentDescription = null
                 )
             }
